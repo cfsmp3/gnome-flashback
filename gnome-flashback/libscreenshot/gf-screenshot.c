@@ -42,6 +42,8 @@ typedef void (*GfInvocationCallback) (GfScreenshotGen       *screenshot_gen,
                                       gboolean               result,
                                       const gchar           *filename);
 
+typedef struct _SelectData SelectData;
+
 struct _GfScreenshot
 {
   GObject          parent;
@@ -54,6 +56,8 @@ struct _GfScreenshot
   GSettings       *lockdown;
 
   GDateTime       *datetime;
+
+  SelectData      *select_data;
 };
 
 typedef struct
@@ -61,6 +65,19 @@ typedef struct
   GfScreenshot *screenshot;
   gchar        *sender;
 } FlashspotData;
+
+/* A running interactive selection. Only one can run at a time. */
+struct _SelectData
+{
+  /* NULL once the service is gone */
+  GfScreenshot          *screenshot;
+
+  /* replying takes ownership */
+  GDBusMethodInvocation *invocation;
+
+  GCancellable          *cancellable;
+  guint                  watch_id;
+};
 
 typedef enum
 {
@@ -1327,44 +1344,122 @@ handle_flash_area (GfScreenshotGen       *screenshot_gen,
   return TRUE;
 }
 
-static gboolean
-handle_select_area (GfScreenshotGen       *screenshot_gen,
-                    GDBusMethodInvocation *invocation,
-                    gpointer               user_data)
+static void
+sender_vanished_cb (GDBusConnection *connection,
+                    const gchar     *name,
+                    gpointer         user_data)
+{
+  g_cancellable_cancel (G_CANCELLABLE (user_data));
+}
+
+static SelectData *
+select_data_new (GfScreenshot          *screenshot,
+                 GDBusMethodInvocation *invocation)
+{
+  SelectData *data;
+  const gchar *sender;
+
+  data = g_new0 (SelectData, 1);
+
+  data->screenshot = screenshot;
+  data->invocation = invocation;
+  data->cancellable = g_cancellable_new ();
+
+  sender = g_dbus_method_invocation_get_sender (invocation);
+
+  /* Stop selecting if the caller goes away. */
+  if (sender != NULL)
+    {
+      GDBusConnection *connection;
+
+      connection = g_dbus_method_invocation_get_connection (invocation);
+
+      data->watch_id = g_bus_watch_name_on_connection (connection, sender,
+                                                       G_BUS_NAME_WATCHER_FLAGS_NONE,
+                                                       NULL,
+                                                       sender_vanished_cb,
+                                                       g_object_ref (data->cancellable),
+                                                       g_object_unref);
+    }
+
+  return data;
+}
+
+static void
+select_data_free (SelectData *data)
+{
+  if (data->screenshot != NULL)
+    data->screenshot->select_data = NULL;
+
+  if (data->watch_id != 0)
+    g_bus_unwatch_name (data->watch_id);
+
+  g_object_unref (data->cancellable);
+  g_free (data);
+}
+
+static void
+start_selection (GfScreenshot          *screenshot,
+                 GDBusMethodInvocation *invocation,
+                 GfSelectAreaMode       modes,
+                 GAsyncReadyCallback    callback)
 {
   GfSelectArea *select_area;
-  gint x;
-  gint y;
-  gint width;
-  gint height;
-  gboolean selected;
-  GdkDisplay *display;
+
+  if (screenshot->select_data != NULL)
+    {
+      g_dbus_method_invocation_return_error (invocation, G_IO_ERROR,
+                                             G_IO_ERROR_BUSY,
+                                             "Another selection is in progress");
+
+      return;
+    }
+
+  screenshot->select_data = select_data_new (screenshot, invocation);
 
   select_area = gf_select_area_new ();
-  x = y = width = height = 0;
-
-  selected = gf_select_area_select (select_area, &x, &y, &width, &height);
+  gf_select_area_select_async (select_area, modes,
+                               screenshot->select_data->cancellable,
+                               callback, screenshot->select_data);
   g_object_unref (select_area);
+}
 
-  display = gdk_display_get_default ();
-  gdk_display_flush (display);
+static void
+select_area_cb (GObject      *object,
+                GAsyncResult *result,
+                gpointer      user_data)
+{
+  SelectData *data;
+  GdkRectangle rect;
 
-  if (selected)
+  data = user_data;
+
+  if (gf_select_area_select_finish (GF_SELECT_AREA (object), result,
+                                    NULL, &rect, NULL))
     {
-      /* wait 200ms to allow compositor finish redrawing selected area
-       * without selection overlay.
-       */
-      g_usleep (G_USEC_PER_SEC / 5);
-
-      gf_screenshot_gen_complete_select_area (screenshot_gen, invocation,
-                                              x, y, width, height);
+      gf_screenshot_gen_complete_select_area (data->screenshot->screenshot_gen,
+                                              data->invocation,
+                                              rect.x, rect.y,
+                                              rect.width, rect.height);
     }
   else
     {
-      g_dbus_method_invocation_return_error (invocation, G_IO_ERROR,
+      g_dbus_method_invocation_return_error (data->invocation, G_IO_ERROR,
                                              G_IO_ERROR_CANCELLED,
                                              "Operation was cancelled");
     }
+
+  select_data_free (data);
+}
+
+static gboolean
+handle_select_area (GfScreenshotGen       *screenshot_gen,
+                    GDBusMethodInvocation *invocation,
+                    GfScreenshot          *screenshot)
+{
+  start_selection (screenshot, invocation,
+                   GF_SELECT_AREA_MODE_AREA,
+                   select_area_cb);
 
   return TRUE;
 }
@@ -1429,6 +1524,17 @@ gf_screenshot_dispose (GObject *object)
 
       g_dbus_interface_skeleton_unexport (skeleton);
       g_clear_object (&screenshot->screenshot_gen);
+    }
+
+  if (screenshot->select_data != NULL)
+    {
+      SelectData *data;
+
+      data = screenshot->select_data;
+      screenshot->select_data = NULL;
+
+      data->screenshot = NULL;
+      g_cancellable_cancel (data->cancellable);
     }
 
   if (screenshot->senders)

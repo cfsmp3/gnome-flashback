@@ -18,20 +18,40 @@
 #ifndef GF_SELECT_AREA_H
 #define GF_SELECT_AREA_H
 
-#include <glib-object.h>
+#include <gdk/gdk.h>
+#include <gio/gio.h>
 
 G_BEGIN_DECLS
+
+/**
+ * GfSelectAreaMode:
+ * @GF_SELECT_AREA_MODE_AREA: dragging selects a rectangle
+ * @GF_SELECT_AREA_MODE_POINT: clicking selects a point
+ * @GF_SELECT_AREA_MODE_SCREEN: Enter selects the whole screen
+ */
+typedef enum
+{
+  GF_SELECT_AREA_MODE_AREA = 1 << 0,
+  GF_SELECT_AREA_MODE_POINT = 1 << 1,
+  GF_SELECT_AREA_MODE_SCREEN = 1 << 2
+} GfSelectAreaMode;
 
 #define GF_TYPE_SELECT_AREA gf_select_area_get_type ()
 G_DECLARE_FINAL_TYPE (GfSelectArea, gf_select_area, GF, SELECT_AREA, GObject)
 
-GfSelectArea *gf_select_area_new    (void);
+GfSelectArea *gf_select_area_new           (void);
 
-gboolean      gf_select_area_select (GfSelectArea *select_area,
-                                     gint         *x,
-                                     gint         *y,
-                                     gint         *width,
-                                     gint         *height);
+void          gf_select_area_select_async  (GfSelectArea         *select_area,
+                                            GfSelectAreaMode      modes,
+                                            GCancellable         *cancellable,
+                                            GAsyncReadyCallback   callback,
+                                            gpointer              user_data);
+
+gboolean      gf_select_area_select_finish (GfSelectArea         *select_area,
+                                            GAsyncResult         *result,
+                                            GfSelectAreaMode     *mode,
+                                            GdkRectangle         *rect,
+                                            GError              **error);
 
 G_END_DECLS
 
