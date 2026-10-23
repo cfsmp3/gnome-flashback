@@ -46,9 +46,18 @@ typedef void (* ConfigUintFunc)   (GfInputSettings *settings,
 
 typedef struct
 {
-  GdkDevice       *device;
-  GSettings       *gsettings;
   GfInputSettings *settings;
+  GdkDevice       *device;
+
+  GSettings       *gsettings;
+  gulong           changed_id;
+
+  /* We only reset the matrix if we changed it before, so that mappings
+   * set by other means (e.g. xsetwacom) are kept when GNOME settings
+   * don't ask for one.
+   */
+  gboolean         matrix_set;
+
 } DeviceMappingInfo;
 
 struct _GfInputSettings
@@ -1135,28 +1144,39 @@ settings_changed_cb (GSettings       *gsettings,
     }
 }
 
-static GfMonitor *
-logical_monitor_find_monitor (GfLogicalMonitor *logical_monitor,
-                              const gchar      *vendor,
-                              const gchar      *product,
-                              const gchar      *serial)
+static gboolean
+device_is_tablet_tool (GdkDevice *device)
 {
-  GList *monitors;
-  GList *l;
+  GdkInputSource source;
 
-  monitors = gf_logical_monitor_get_monitors (logical_monitor);
+  source = gdk_device_get_source (device);
+
+  return source == GDK_SOURCE_PEN ||
+         source == GDK_SOURCE_ERASER ||
+         source == GDK_SOURCE_CURSOR;
+}
+
+static gboolean
+monitor_has_twin (GfMonitor *monitor,
+                  GList     *monitors)
+{
+  GList *l;
 
   for (l = monitors; l; l = l->next)
     {
-      GfMonitor *monitor = l->data;
+      if (l->data == monitor)
+        continue;
 
-      if (g_strcmp0 (gf_monitor_get_vendor (monitor), vendor) == 0 &&
-          g_strcmp0 (gf_monitor_get_product (monitor), product) == 0 &&
-          g_strcmp0 (gf_monitor_get_serial (monitor), serial) == 0)
-        return monitor;
+      if (g_strcmp0 (gf_monitor_get_vendor (monitor),
+                     gf_monitor_get_vendor (l->data)) == 0 &&
+          g_strcmp0 (gf_monitor_get_product (monitor),
+                     gf_monitor_get_product (l->data)) == 0 &&
+          g_strcmp0 (gf_monitor_get_serial (monitor),
+                     gf_monitor_get_serial (l->data)) == 0)
+        return TRUE;
     }
 
-  return NULL;
+  return FALSE;
 }
 
 static void
@@ -1168,9 +1188,7 @@ find_monitor (GfInputSettings   *settings,
 {
   gchar **edid;
   guint n_values;
-  GfMonitorManager *monitor_manager;
-  GList *logical_monitors;
-  GfMonitor *monitor;
+  GList *monitors;
   GList *l;
 
   if (!settings->monitor_manager)
@@ -1179,10 +1197,10 @@ find_monitor (GfInputSettings   *settings,
   edid = g_settings_get_strv (gsettings, "output");
   n_values = g_strv_length (edid);
 
-  if (n_values != 3)
+  if (n_values < 3)
     {
       g_warning ("EDID configuration for device '%s' is incorrect, "
-                 "must have 3 values", gdk_device_get_name (device));
+                 "must have at least 3 values", gdk_device_get_name (device));
 
       g_strfreev (edid);
       return;
@@ -1194,35 +1212,58 @@ find_monitor (GfInputSettings   *settings,
       return;
     }
 
-  monitor_manager = settings->monitor_manager;
-  logical_monitors = gf_monitor_manager_get_logical_monitors (monitor_manager);
+  monitors = gf_monitor_manager_get_monitors (settings->monitor_manager);
 
-  for (l = logical_monitors; l; l = l->next)
+  for (l = monitors; l; l = l->next)
     {
-      GfLogicalMonitor *logical_monitor = l->data;
+      GfMonitor *monitor;
+      GfLogicalMonitor *logical_monitor;
 
-      monitor = logical_monitor_find_monitor (logical_monitor,
-                                              edid[0], edid[1], edid[2]);
+      monitor = l->data;
+      logical_monitor = gf_monitor_get_logical_monitor (monitor);
 
-      if (monitor)
-        {
-          if (out_monitor)
-            *out_monitor = monitor;
+      if (!logical_monitor)
+        continue;
 
-          if (out_logical_monitor)
-            *out_logical_monitor = logical_monitor;
+      if (g_strcmp0 (gf_monitor_get_vendor (monitor), edid[0]) != 0 ||
+          g_strcmp0 (gf_monitor_get_product (monitor), edid[1]) != 0 ||
+          g_strcmp0 (gf_monitor_get_serial (monitor), edid[2]) != 0)
+        continue;
 
-          break;
-        }
+      /* The 4th value if set contains the connector (e.g. HDMI-1), use
+       * it for disambiguation if multiple monitors with the same EDID
+       * data are found.
+       */
+      if (n_values >= 4 &&
+          monitor_has_twin (monitor, monitors) &&
+          g_strcmp0 (gf_monitor_get_connector (monitor), edid[3]) != 0)
+        continue;
+
+      if (out_monitor)
+        *out_monitor = monitor;
+
+      if (out_logical_monitor)
+        *out_logical_monitor = logical_monitor;
+
+      break;
     }
 
   g_strfreev (edid);
 }
 
+static gboolean
+device_is_absolute (DeviceMappingInfo *info)
+{
+  if (gdk_device_get_source (info->device) == GDK_SOURCE_TOUCHSCREEN)
+    return TRUE;
+
+  return g_settings_get_enum (info->gsettings, "mapping") ==
+         G_DESKTOP_TABLET_MAPPING_ABSOLUTE;
+}
+
 static void
-update_device_display (GfInputSettings *settings,
-                       GSettings       *gsettings,
-                       GdkDevice       *device)
+update_device_display (GfInputSettings   *settings,
+                       DeviceMappingInfo *info)
 {
   GdkInputSource source;
   GfMonitor *monitor;
@@ -1230,11 +1271,11 @@ update_device_display (GfInputSettings *settings,
   gfloat matrix[6] = { 1, 0, 0, 0, 1, 0 };
   gfloat full_matrix[9];
 
-  source = gdk_device_get_source (device);
+  source = gdk_device_get_source (info->device);
 
-  if (/*get_device_type (device) != CLUTTER_TABLET_DEVICE && */
-      source != GDK_SOURCE_PEN &&
+  if (source != GDK_SOURCE_PEN &&
       source != GDK_SOURCE_ERASER &&
+      source != GDK_SOURCE_CURSOR &&
       source != GDK_SOURCE_TOUCHSCREEN)
     return;
 
@@ -1242,14 +1283,18 @@ update_device_display (GfInputSettings *settings,
   logical_monitor = NULL;
 
   /* If mapping is relative, the device can move on all displays */
-  if (source == GDK_SOURCE_TOUCHSCREEN /* ||
-      get_mapping_mode (device) == CLUTTER_INPUT_DEVICE_MAPPING_ABSOLUTE*/)
-    find_monitor (settings, gsettings, device, &monitor, &logical_monitor);
+  if (device_is_absolute (info))
+    find_monitor (settings, info->gsettings, info->device,
+                  &monitor, &logical_monitor);
 
   if (monitor)
     {
       gf_monitor_manager_get_monitor_matrix (settings->monitor_manager,
                                              monitor, logical_monitor, matrix);
+    }
+  else if (!info->matrix_set)
+    {
+      return;
     }
 
   full_matrix[0] = matrix[0];
@@ -1262,30 +1307,33 @@ update_device_display (GfInputSettings *settings,
   full_matrix[7] = 0;
   full_matrix[8] = 1;
 
-  change_property (settings, device, "Coordinate Transformation Matrix",
+  change_property (settings, info->device, "Coordinate Transformation Matrix",
                    XInternAtom (settings->xdisplay, "FLOAT", False),
                    32, &full_matrix, 9);
+
+  info->matrix_set = monitor != NULL;
 }
 
+/* Makes the xf86-input-wacom driver send a key combination when a
+ * button is pressed. If keybinding is NULL, the button gets its default
+ * action back, but only if we changed it before.
+ */
 static void
 monitors_changed_cb (GfMonitorManager *monitor_manager,
                      GfInputSettings  *settings)
 {
   GHashTableIter iter;
-  gpointer key;
   gpointer value;
 
   g_hash_table_iter_init (&iter, settings->mappable_devices);
 
-  while (g_hash_table_iter_next (&iter, &key, &value))
+  while (g_hash_table_iter_next (&iter, NULL, &value))
     {
-      GSettings *gsettings;
-      GdkDevice *device;
+      DeviceMappingInfo *info;
 
-      gsettings = G_SETTINGS (value);
-      device = GDK_DEVICE (key);
+      info = value;
 
-      update_device_display (settings, gsettings, device);
+      update_device_display (settings, info);
     }
 }
 
@@ -1307,10 +1355,7 @@ lookup_device_settings (GdkDevice *device)
       group = "touchscreens";
       schema = "org.gnome.desktop.peripherals.touchscreen";
     }
-  else if (/* type == CLUTTER_TABLET_DEVICE || */
-           source == GDK_SOURCE_PEN ||
-           source == GDK_SOURCE_ERASER ||
-           source == GDK_SOURCE_CURSOR)
+  else if (device_is_tablet_tool (device))
     {
       group = "tablets";
       schema = "org.gnome.desktop.peripherals.tablet";
@@ -1322,6 +1367,9 @@ lookup_device_settings (GdkDevice *device)
 
   vendor = gdk_device_get_vendor_id (device);
   product = gdk_device_get_product_id (device);
+
+  if (!vendor || !product)
+    return NULL;
 
   path = g_strdup_printf ("/org/gnome/desktop/peripherals/%s/%s:%s/",
                           group, vendor, product);
@@ -1337,15 +1385,25 @@ mapped_device_changed_cb (GSettings         *gsettings,
                           const gchar       *key,
                           DeviceMappingInfo *info)
 {
-  if (strcmp (key, "output") == 0)
-    update_device_display (info->settings, gsettings, info->device);
+  GfInputSettings *settings;
+
+  settings = info->settings;
+
+  if (strcmp (key, "output") == 0 ||
+      strcmp (key, "mapping") == 0)
+    update_device_display (settings, info);
 }
 
 static void
-free_device_mapping_info (gpointer  data,
-                          GClosure *closure)
+device_mapping_info_free (gpointer data)
 {
-  g_free (data);
+  DeviceMappingInfo *info;
+
+  info = data;
+
+  g_clear_signal_handler (&info->changed_id, info->gsettings);
+  g_object_unref (info->gsettings);
+  g_free (info);
 }
 
 static void
@@ -1362,16 +1420,17 @@ check_add_mappable_device (GfInputSettings *settings,
 
   info = g_new0 (DeviceMappingInfo, 1);
 
+  info->settings = settings;
   info->device = device;
   info->gsettings = gsettings;
-  info->settings = settings;
 
-  g_signal_connect_data (gsettings, "changed",
-                         G_CALLBACK (mapped_device_changed_cb),
-                         info, free_device_mapping_info, 0);
+  info->changed_id = g_signal_connect (gsettings, "changed",
+                                       G_CALLBACK (mapped_device_changed_cb),
+                                       info);
 
-  g_hash_table_insert (settings->mappable_devices, device, gsettings);
-  update_device_display (settings, gsettings, device);
+  g_hash_table_insert (settings->mappable_devices, device, info);
+
+  update_device_display (settings, info);
 }
 
 static void
@@ -1569,7 +1628,8 @@ gf_input_settings_init (GfInputSettings *settings)
   g_signal_connect (settings->keyboard, "changed",
                     G_CALLBACK (settings_changed_cb), settings);
 
-  settings->mappable_devices = g_hash_table_new_full (NULL, NULL, NULL, g_object_unref);
+  settings->mappable_devices = g_hash_table_new_full (NULL, NULL, NULL,
+                                                      device_mapping_info_free);
 
   gdk_window_add_filter (NULL, xkb_event_filter_cb, settings);
 }
