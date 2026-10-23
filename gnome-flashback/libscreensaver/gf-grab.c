@@ -299,6 +299,30 @@ gf_grab_grab_root (GfGrab *self)
   return grab_window (self, window);
 }
 
+/* like gf_grab_grab_root(), but tries only once, without waiting */
+gboolean
+gf_grab_try_grab_root (GfGrab *self)
+{
+  GdkDisplay *display;
+  GdkScreen *screen;
+  GdkWindow *window;
+  GdkGrabStatus status;
+
+  display = gdk_display_get_default ();
+  screen = gdk_display_get_default_screen (display);
+  window = gdk_screen_get_root_window (screen);
+
+  status = grab (self, window);
+
+  if (status != GDK_GRAB_SUCCESS)
+    {
+      g_debug ("Couldn't grab the root window (%s)", grab_string (status));
+      return FALSE;
+    }
+
+  return TRUE;
+}
+
 /* this is used to grab the keyboard and mouse to an offscreen window */
 gboolean
 gf_grab_grab_offscreen (GfGrab *self)

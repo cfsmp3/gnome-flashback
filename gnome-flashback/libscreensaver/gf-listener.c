@@ -415,9 +415,18 @@ prepare_for_sleep_cb (GfLoginManagerGen *login_manager,
 {
   if (start)
     {
+      gboolean delay;
+
       g_debug ("A system suspend has been requested");
-      g_signal_emit (self, listener_signals[PREPARE_FOR_SLEEP], 0);
-      release_inhibit_lock (self);
+
+      delay = FALSE;
+      g_signal_emit (self, listener_signals[PREPARE_FOR_SLEEP], 0, &delay);
+
+      /* A handler that returns TRUE is not ready for the suspend yet
+       * and calls gf_listener_release_sleep_inhibitor() when it is.
+       */
+      if (!delay)
+        release_inhibit_lock (self);
     }
   else
     {
@@ -560,7 +569,8 @@ install_signals (GObjectClass *object_class)
 
   listener_signals[PREPARE_FOR_SLEEP] =
     g_signal_new ("prepare-for-sleep", GF_TYPE_LISTENER, G_SIGNAL_RUN_LAST,
-                  0, NULL, NULL, NULL, G_TYPE_NONE, 0);
+                  0, g_signal_accumulator_true_handled, NULL, NULL,
+                  G_TYPE_BOOLEAN, 0);
 }
 
 static void
@@ -667,6 +677,24 @@ gboolean
 gf_listener_get_active (GfListener *listener)
 {
   return listener->active;
+}
+
+void
+gf_listener_release_sleep_inhibitor (GfListener *listener)
+{
+  release_inhibit_lock (listener);
+}
+
+/* the longest time, in microseconds, that logind waits for the sleep
+ * inhibitor to be released, 0 if unknown
+ */
+guint64
+gf_listener_get_inhibit_delay_max (GfListener *listener)
+{
+  if (listener->login_manager == NULL)
+    return 0;
+
+  return gf_login_manager_gen_get_inhibit_delay_max_usec (listener->login_manager);
 }
 
 gboolean
