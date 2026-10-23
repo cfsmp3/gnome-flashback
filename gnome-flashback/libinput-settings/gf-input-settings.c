@@ -23,6 +23,7 @@
 #include <gdk/gdkx.h>
 #include <gdesktop-enums.h>
 #include <string.h>
+#include <X11/extensions/XInput.h>
 #include <X11/extensions/XInput2.h>
 #include <X11/Xatom.h>
 #include <X11/XKBlib.h>
@@ -43,6 +44,9 @@ typedef void (* ConfigDoubleFunc) (GfInputSettings *settings,
 typedef void (* ConfigUintFunc)   (GfInputSettings *settings,
                                    GdkDevice       *device,
                                    guint            value);
+
+#define WACOM_ROTATE_NONE 0
+#define WACOM_ROTATE_HALF 3
 
 typedef struct
 {
@@ -1156,6 +1160,50 @@ device_is_tablet_tool (GdkDevice *device)
          source == GDK_SOURCE_CURSOR;
 }
 
+static void *
+get_property_items (GfInputSettings *settings,
+                    GdkDevice       *device,
+                    const gchar     *property,
+                    Atom             type,
+                    gint             format,
+                    gulong          *nitems)
+{
+  Atom property_atom;
+  GdkDisplay *display;
+  gint rc;
+  Atom type_ret;
+  gint format_ret;
+  gulong bytes_after_ret;
+  guchar *data_ret;
+
+  *nitems = 0;
+
+  property_atom = XInternAtom (settings->xdisplay, property, True);
+  if (!property_atom)
+    return NULL;
+
+  data_ret = NULL;
+
+  display = gdk_display_get_default ();
+  gdk_x11_display_error_trap_push (display);
+
+  rc = XIGetProperty (settings->xdisplay, gdk_x11_device_get_id (device),
+                      property_atom, 0, 256, False, type, &type_ret,
+                      &format_ret, nitems, &bytes_after_ret, &data_ret);
+
+  gdk_x11_display_error_trap_pop_ignored (display);
+
+  if (rc == Success && type_ret == type && format_ret == format && *nitems > 0)
+    return data_ret;
+
+  if (data_ret)
+    XFree (data_ret);
+
+  *nitems = 0;
+
+  return NULL;
+}
+
 static gboolean
 monitor_has_twin (GfMonitor *monitor,
                   GList     *monitors)
@@ -1314,6 +1362,398 @@ update_device_display (GfInputSettings   *settings,
   info->matrix_set = monitor != NULL;
 }
 
+static void
+set_tablet_mapping (GfInputSettings       *settings,
+                    GdkDevice             *device,
+                    GDesktopTabletMapping  mapping)
+{
+  GdkDisplay *display;
+  XDevice *xdevice;
+
+  display = gdk_display_get_default ();
+  gdk_x11_display_error_trap_push (display);
+
+  xdevice = XOpenDevice (settings->xdisplay, gdk_x11_device_get_id (device));
+
+  if (xdevice)
+    {
+      XSetDeviceMode (settings->xdisplay, xdevice,
+                      mapping == G_DESKTOP_TABLET_MAPPING_ABSOLUTE ?
+                      Absolute : Relative);
+
+      XCloseDevice (settings->xdisplay, xdevice);
+    }
+
+  gdk_x11_display_error_trap_pop_ignored (display);
+}
+
+static void
+update_tablet_mapping (GfInputSettings   *settings,
+                       DeviceMappingInfo *info)
+{
+  GDesktopTabletMapping mapping;
+
+  if (!device_is_tablet_tool (info->device))
+    return;
+
+  mapping = g_settings_get_enum (info->gsettings, "mapping");
+  set_tablet_mapping (settings, info->device, mapping);
+}
+
+static gboolean
+get_device_area (GfInputSettings *settings,
+                 GdkDevice       *device,
+                 gint            *x,
+                 gint            *y,
+                 gint            *width,
+                 gint            *height)
+{
+  GdkDisplay *display;
+  XIDeviceInfo *device_info;
+  gint n_devices;
+  Atom abs_x;
+  Atom abs_y;
+  gint i;
+
+  *x = *y = *width = *height = 0;
+
+  display = gdk_display_get_default ();
+  gdk_x11_display_error_trap_push (display);
+
+  device_info = XIQueryDevice (settings->xdisplay,
+                               gdk_x11_device_get_id (device),
+                               &n_devices);
+
+  gdk_x11_display_error_trap_pop_ignored (display);
+
+  if (n_devices <= 0 || !device_info)
+    return FALSE;
+
+  abs_x = XInternAtom (settings->xdisplay, "Abs X", True);
+  abs_y = XInternAtom (settings->xdisplay, "Abs Y", True);
+
+  for (i = 0; i < device_info->num_classes; i++)
+    {
+      XIValuatorClassInfo *valuator;
+
+      valuator = (XIValuatorClassInfo *) device_info->classes[i];
+
+      if (valuator->type != XIValuatorClass)
+        continue;
+
+      if (valuator->label == abs_x)
+        {
+          *x = (gint) valuator->min;
+          *width = (gint) (valuator->max - valuator->min);
+        }
+      else if (valuator->label == abs_y)
+        {
+          *y = (gint) valuator->min;
+          *height = (gint) (valuator->max - valuator->min);
+        }
+    }
+
+  XIFreeDeviceInfo (device_info);
+
+  return *width > 0 && *height > 0;
+}
+
+static gdouble
+get_output_aspect_ratio (GfInputSettings   *settings,
+                         DeviceMappingInfo *info)
+{
+  GfMonitorManager *monitor_manager;
+  GfLogicalMonitor *logical_monitor;
+  gint width;
+  gint height;
+
+  monitor_manager = settings->monitor_manager;
+
+  if (!monitor_manager)
+    return 0;
+
+  logical_monitor = NULL;
+
+  if (device_is_absolute (info))
+    find_monitor (settings, info->gsettings, info->device,
+                  NULL, &logical_monitor);
+
+  if (logical_monitor)
+    {
+      GfRectangle layout;
+
+      layout = gf_logical_monitor_get_layout (logical_monitor);
+      width = layout.width;
+      height = layout.height;
+    }
+  else
+    {
+      width = monitor_manager->screen_width;
+      height = monitor_manager->screen_height;
+    }
+
+  if (width <= 0 || height <= 0)
+    return 0;
+
+  return (gdouble) width / height;
+}
+
+static void
+set_wacom_tablet_area (GfInputSettings *settings,
+                       GdkDevice       *device,
+                       const gdouble    padding[4],
+                       gdouble          aspect_ratio)
+{
+  gint x, y, width, height;
+  gdouble area_x, area_y, area_width, area_height;
+  gint32 area[4];
+
+  if (!get_device_area (settings, device, &x, &y, &width, &height))
+    return;
+
+  area_x = x + width * padding[0];
+  area_y = y + height * padding[2];
+  area_width = width * (1 - padding[0] - padding[1]);
+  area_height = height * (1 - padding[2] - padding[3]);
+
+  if (aspect_ratio > 0)
+    {
+      gdouble device_aspect;
+
+      device_aspect = area_width / area_height;
+
+      if (device_aspect > aspect_ratio)
+        area_width = area_height * aspect_ratio;
+      else if (device_aspect < aspect_ratio)
+        area_height = area_width / aspect_ratio;
+    }
+
+  area[0] = (gint32) area_x;
+  area[1] = (gint32) area_y;
+  area[2] = (gint32) (area_x + area_width);
+  area[3] = (gint32) (area_y + area_height);
+
+  change_property (settings, device, "Wacom Tablet Area",
+                   XA_INTEGER, 32, &area, 4);
+}
+
+static gchar *
+get_device_node (GfInputSettings *settings,
+                 GdkDevice       *device)
+{
+  gchar *data;
+  gulong nitems;
+  gchar *node;
+
+  data = get_property_items (settings, device, "Device Node",
+                             XA_STRING, 8, &nitems);
+
+  if (!data)
+    return NULL;
+
+  node = g_strndup (data, nitems);
+  XFree (data);
+
+  return node;
+}
+
+static gboolean
+device_has_property (GfInputSettings *settings,
+                     GdkDevice       *device,
+                     const gchar     *property,
+                     Atom             type,
+                     gint             format)
+{
+  void *data;
+
+  data = get_property (settings, device, property, type, format, 1);
+
+  if (!data)
+    return FALSE;
+
+  XFree (data);
+
+  return TRUE;
+}
+
+static GdkDevice *
+find_calibration_device (GfInputSettings *settings,
+                         GdkDevice       *device)
+{
+  Atom float_atom;
+  gchar *node;
+  GList *devices;
+  GList *l;
+  GdkDevice *calibration_device;
+
+  float_atom = XInternAtom (settings->xdisplay, "FLOAT", False);
+
+  if (device_has_property (settings, device, "libinput Calibration Matrix",
+                           float_atom, 32))
+    return device;
+
+  /* xf86-input-libinput only has the calibration matrix on the device of
+   * the tablet, not on the devices it adds for each tool. They share the
+   * device node.
+   */
+  if (!device_has_property (settings, device, "libinput Tablet Tool Serial",
+                            XA_CARDINAL, 32))
+    return NULL;
+
+  node = get_device_node (settings, device);
+
+  if (!node)
+    return NULL;
+
+  devices = gdk_seat_get_slaves (settings->seat, GDK_SEAT_CAPABILITY_ALL);
+  calibration_device = NULL;
+
+  for (l = devices; l; l = l->next)
+    {
+      gchar *other_node;
+
+      if (l->data == device)
+        continue;
+
+      other_node = get_device_node (settings, l->data);
+
+      if (g_strcmp0 (node, other_node) == 0 &&
+          device_has_property (settings, l->data,
+                               "libinput Calibration Matrix",
+                               float_atom, 32))
+        calibration_device = l->data;
+
+      g_free (other_node);
+
+      if (calibration_device)
+        break;
+    }
+
+  g_list_free (devices);
+  g_free (node);
+
+  return calibration_device;
+}
+
+static void
+set_libinput_tablet_area (GfInputSettings *settings,
+                          GdkDevice       *device,
+                          const gdouble    padding[4],
+                          gdouble          aspect_ratio)
+{
+  Atom float_atom;
+  GdkDevice *calibration_device;
+  gfloat *defaults;
+  guint32 ratio[2] = { 0, 0 };
+
+  float_atom = XInternAtom (settings->xdisplay, "FLOAT", False);
+
+  /* Screen tablets have a calibration matrix, use it for the area. */
+  calibration_device = find_calibration_device (settings, device);
+  defaults = NULL;
+
+  if (calibration_device)
+    defaults = get_property (settings, calibration_device,
+                             "libinput Calibration Matrix Default",
+                             float_atom, 32, 9);
+
+  if (defaults)
+    {
+      gdouble scale_x;
+      gdouble scale_y;
+      gfloat area[9] = { 0 };
+      gfloat matrix[9];
+      gint i, j, k;
+
+      scale_x = 1 / (1 - padding[0] - padding[1]);
+      scale_y = 1 / (1 - padding[2] - padding[3]);
+
+      area[0] = (gfloat) scale_x;
+      area[2] = (gfloat) (-padding[0] * scale_x);
+      area[4] = (gfloat) scale_y;
+      area[5] = (gfloat) (-padding[2] * scale_y);
+      area[8] = 1;
+
+      for (i = 0; i < 3; i++)
+        {
+          for (j = 0; j < 3; j++)
+            {
+              matrix[i * 3 + j] = 0;
+
+              for (k = 0; k < 3; k++)
+                matrix[i * 3 + j] += area[i * 3 + k] * defaults[k * 3 + j];
+            }
+        }
+
+      change_property (settings, calibration_device,
+                       "libinput Calibration Matrix",
+                       float_atom, 32, &matrix, 9);
+
+      XFree (defaults);
+    }
+
+  /* External tablets have an area ratio instead */
+  if (aspect_ratio > 0)
+    {
+      ratio[0] = (guint32) (aspect_ratio * 1000);
+      ratio[1] = 1000;
+    }
+
+  change_property (settings, device, "libinput Tablet Tool Area Ratio",
+                   XA_CARDINAL, 32, &ratio, 2);
+}
+
+static void
+update_tablet_area (GfInputSettings   *settings,
+                    DeviceMappingInfo *info)
+{
+  GVariant *variant;
+  const gdouble *area;
+  gsize n_elems;
+  gdouble padding[4] = { 0 };
+  gdouble aspect_ratio;
+
+  if (!device_is_tablet_tool (info->device))
+    return;
+
+  variant = g_settings_get_value (info->gsettings, "area");
+  area = g_variant_get_fixed_array (variant, &n_elems, sizeof (gdouble));
+
+  if (n_elems == 4 &&
+      area[0] >= 0 && area[1] >= 0 && area[2] >= 0 && area[3] >= 0 &&
+      area[0] + area[1] < 1 && area[2] + area[3] < 1)
+    memcpy (padding, area, sizeof (padding));
+
+  g_variant_unref (variant);
+
+  aspect_ratio = 0;
+  if (g_settings_get_boolean (info->gsettings, "keep-aspect"))
+    aspect_ratio = get_output_aspect_ratio (settings, info);
+
+  set_wacom_tablet_area (settings, info->device, padding, aspect_ratio);
+  set_libinput_tablet_area (settings, info->device, padding, aspect_ratio);
+}
+
+static void
+update_tablet_left_handed (GfInputSettings   *settings,
+                           DeviceMappingInfo *info)
+{
+  gboolean enabled;
+  guchar rotation;
+
+  if (!device_is_tablet_tool (info->device) &&
+      gdk_device_get_source (info->device) != GDK_SOURCE_TABLET_PAD)
+    return;
+
+  enabled = g_settings_get_boolean (info->gsettings, "left-handed");
+  rotation = enabled ? WACOM_ROTATE_HALF : WACOM_ROTATE_NONE;
+
+  change_property (settings, info->device, "Wacom Rotation",
+                   XA_INTEGER, 8, &rotation, 1);
+
+  set_left_handed (settings, info->device, enabled);
+}
+
 /* Makes the xf86-input-wacom driver send a key combination when a
  * button is pressed. If keybinding is NULL, the button gets its default
  * action back, but only if we changed it before.
@@ -1334,6 +1774,7 @@ monitors_changed_cb (GfMonitorManager *monitor_manager,
       info = value;
 
       update_device_display (settings, info);
+      update_tablet_area (settings, info);
     }
 }
 
@@ -1355,7 +1796,8 @@ lookup_device_settings (GdkDevice *device)
       group = "touchscreens";
       schema = "org.gnome.desktop.peripherals.touchscreen";
     }
-  else if (device_is_tablet_tool (device))
+  else if (device_is_tablet_tool (device) ||
+           source == GDK_SOURCE_TABLET_PAD)
     {
       group = "tablets";
       schema = "org.gnome.desktop.peripherals.tablet";
@@ -1389,9 +1831,26 @@ mapped_device_changed_cb (GSettings         *gsettings,
 
   settings = info->settings;
 
-  if (strcmp (key, "output") == 0 ||
-      strcmp (key, "mapping") == 0)
-    update_device_display (settings, info);
+  if (strcmp (key, "output") == 0)
+    {
+      update_device_display (settings, info);
+      update_tablet_area (settings, info);
+    }
+  else if (strcmp (key, "mapping") == 0)
+    {
+      update_tablet_mapping (settings, info);
+      update_device_display (settings, info);
+      update_tablet_area (settings, info);
+    }
+  else if (strcmp (key, "area") == 0 ||
+           strcmp (key, "keep-aspect") == 0)
+    {
+      update_tablet_area (settings, info);
+    }
+  else if (strcmp (key, "left-handed") == 0)
+    {
+      update_tablet_left_handed (settings, info);
+    }
 }
 
 static void
@@ -1430,6 +1889,9 @@ check_add_mappable_device (GfInputSettings *settings,
 
   g_hash_table_insert (settings->mappable_devices, device, info);
 
+  update_tablet_mapping (settings, info);
+  update_tablet_left_handed (settings, info);
+  update_tablet_area (settings, info);
   update_device_display (settings, info);
 }
 
