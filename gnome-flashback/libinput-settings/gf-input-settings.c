@@ -76,9 +76,20 @@ typedef struct
   GSettings       *tool_settings;
   gulong           tool_settings_changed_id;
 
+  /* Tablet pads */
+  GPtrArray       *pad_buttons;
+
   /* Wacom button actions (X button numbers) that we have set */
   guint64          button_actions_set;
 } DeviceMappingInfo;
+
+typedef struct
+{
+  DeviceMappingInfo *info;
+  guint              button;
+  GSettings         *gsettings;
+  gulong             changed_id;
+} PadButtonInfo;
 
 struct _GfInputSettings
 {
@@ -2262,6 +2273,106 @@ tool_changed_cb (GdkDevice         *device,
 }
 
 static void
+update_pad_button (GfInputSettings *settings,
+                   PadButtonInfo   *button_info)
+{
+  gchar *action;
+  gchar *keybinding;
+  guint button;
+
+  action = g_settings_get_string (button_info->gsettings, "action");
+  keybinding = NULL;
+
+  /* Other actions need the compositor, which X11 doesn't have */
+  if (g_strcmp0 (action, "keybinding") == 0)
+    keybinding = g_settings_get_string (button_info->gsettings, "keybinding");
+
+  /* X buttons 4 to 7 are reserved for scrolling */
+  button = button_info->button < 3 ?
+           button_info->button + 1 :
+           button_info->button + 5;
+
+  set_wacom_button_action (settings, button_info->info, button, keybinding);
+
+  g_free (keybinding);
+  g_free (action);
+}
+
+static void
+pad_button_changed_cb (GSettings     *gsettings,
+                       const gchar   *key,
+                       PadButtonInfo *button_info)
+{
+  update_pad_button (button_info->info->settings, button_info);
+}
+
+static void
+pad_button_info_free (gpointer data)
+{
+  PadButtonInfo *button_info;
+
+  button_info = data;
+
+  g_clear_signal_handler (&button_info->changed_id, button_info->gsettings);
+  g_object_unref (button_info->gsettings);
+  g_free (button_info);
+}
+
+static void
+add_pad_buttons (GfInputSettings   *settings,
+                 DeviceMappingInfo *info)
+{
+  guint32 *actions;
+  gulong n_actions;
+  guint n_buttons;
+  guint i;
+
+  if (gdk_device_get_source (info->device) != GDK_SOURCE_TABLET_PAD)
+    return;
+
+  /* Only xf86-input-wacom can map pad buttons to key combinations */
+  actions = get_property_items (settings, info->device, "Wacom Button Actions",
+                                XA_ATOM, 32, &n_actions);
+
+  if (!actions)
+    return;
+
+  XFree (actions);
+
+  n_buttons = n_actions > 7 ? n_actions - 4 : MIN (n_actions, 3);
+  n_buttons = MIN (n_buttons, 26);
+
+  info->pad_buttons = g_ptr_array_new_with_free_func (pad_button_info_free);
+
+  for (i = 0; i < n_buttons; i++)
+    {
+      PadButtonInfo *button_info;
+      gchar *path;
+
+      path = g_strdup_printf ("/org/gnome/desktop/peripherals/tablets/%s:%s/button%c/",
+                              gdk_device_get_vendor_id (info->device),
+                              gdk_device_get_product_id (info->device),
+                              'A' + i);
+
+      button_info = g_new0 (PadButtonInfo, 1);
+      button_info->info = info;
+      button_info->button = i;
+      button_info->gsettings =
+        g_settings_new_with_path ("org.gnome.desktop.peripherals.tablet.pad-button",
+                                  path);
+
+      button_info->changed_id =
+        g_signal_connect (button_info->gsettings, "changed",
+                          G_CALLBACK (pad_button_changed_cb), button_info);
+
+      g_ptr_array_add (info->pad_buttons, button_info);
+      g_free (path);
+
+      update_pad_button (settings, button_info);
+    }
+}
+
+static void
 monitors_changed_cb (GfMonitorManager *monitor_manager,
                      GfInputSettings  *settings)
 {
@@ -2373,6 +2484,7 @@ device_mapping_info_free (gpointer data)
       g_clear_object (&info->tool_settings);
     }
 
+  g_clear_pointer (&info->pad_buttons, g_ptr_array_unref);
   g_object_unref (info->gsettings);
   g_free (info);
 }
@@ -2415,6 +2527,8 @@ check_add_mappable_device (GfInputSettings *settings,
 
       update_device_tool (settings, info, get_tool_serial (settings, device));
     }
+
+  add_pad_buttons (settings, info);
 }
 
 static void
