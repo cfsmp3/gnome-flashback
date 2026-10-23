@@ -849,6 +849,7 @@ get_current_window (GdkDisplay     *display,
 static gboolean
 take_screenshot_real (GfScreenshot    *screenshot,
                       ScreenshotType   type,
+                      GdkWindow       *window,
                       gboolean         include_frame,
                       gboolean         include_cursor,
                       gint            *x,
@@ -859,7 +860,6 @@ take_screenshot_real (GfScreenshot    *screenshot,
                       gchar          **filename_out)
 {
   GdkDisplay *display;
-  GdkWindow *window;
   gint scale;
   GtkBorder extents;
   GdkRectangle real;
@@ -871,7 +871,9 @@ take_screenshot_real (GfScreenshot    *screenshot,
   GdkPixbuf *pixbuf;
 
   display = gdk_display_get_default ();
-  window = get_current_window (display, type);
+
+  if (window == NULL)
+    window = get_current_window (display, type);
 
   if (window == NULL)
     return FALSE;
@@ -1163,6 +1165,7 @@ static void
 take_screenshot (GfScreenshot          *screenshot,
                  GDBusMethodInvocation *invocation,
                  ScreenshotType         type,
+                 GdkWindow             *window,
                  gboolean               include_frame,
                  gboolean               include_cursor,
                  gint                   x,
@@ -1197,7 +1200,7 @@ take_screenshot (GfScreenshot          *screenshot,
                        GUINT_TO_POINTER (name_id));
 
   filename_out = NULL;
-  result = take_screenshot_real (screenshot, type,
+  result = take_screenshot_real (screenshot, type, window,
                                  include_frame, include_cursor,
                                  &x, &y, &width, &height,
                                  filename_in, &filename_out);
@@ -1262,7 +1265,7 @@ handle_screenshot (GfScreenshotGen       *screenshot_gen,
   scale = get_window_scaling_factor ();
   get_screen_size (&width, &height, scale);
 
-  take_screenshot (screenshot, invocation, SCREENSHOT_SCREEN,
+  take_screenshot (screenshot, invocation, SCREENSHOT_SCREEN, NULL,
                    FALSE, include_cursor, 0, 0, width, height,
                    gf_screenshot_gen_complete_screenshot,
                    flash, filename);
@@ -1279,7 +1282,7 @@ handle_screenshot_window (GfScreenshotGen       *screenshot_gen,
                           const gchar           *filename,
                           GfScreenshot          *screenshot)
 {
-  take_screenshot (screenshot, invocation, SCREENSHOT_WINDOW,
+  take_screenshot (screenshot, invocation, SCREENSHOT_WINDOW, NULL,
                    include_frame, include_cursor, 0, 0, 0, 0,
                    gf_screenshot_gen_complete_screenshot_window,
                    flash, filename);
@@ -1307,7 +1310,7 @@ handle_screenshot_area (GfScreenshotGen       *screenshot_gen,
       return TRUE;
     }
 
-  take_screenshot (screenshot, invocation, SCREENSHOT_AREA,
+  take_screenshot (screenshot, invocation, SCREENSHOT_AREA, NULL,
                    FALSE, FALSE, x, y, width, height,
                    gf_screenshot_gen_complete_screenshot_area,
                    flash, filename);
@@ -1464,6 +1467,294 @@ handle_select_area (GfScreenshotGen       *screenshot_gen,
   return TRUE;
 }
 
+static Window
+find_client_window (Display *xdisplay,
+                    Window   xwindow,
+                    Atom     wm_state)
+{
+  Atom type;
+  gint format;
+  gulong n_items;
+  gulong bytes_after;
+  guchar *data;
+  Window root;
+  Window parent;
+  Window *children;
+  guint n_children;
+  Window client;
+  guint i;
+
+  data = NULL;
+
+  if (XGetWindowProperty (xdisplay, xwindow, wm_state, 0, 0, False,
+                          AnyPropertyType, &type, &format, &n_items,
+                          &bytes_after, &data) == Success)
+    {
+      XFree (data);
+
+      if (type != None)
+        return xwindow;
+    }
+
+  if (XQueryTree (xdisplay, xwindow, &root, &parent,
+                  &children, &n_children) == 0)
+    return None;
+
+  client = None;
+
+  /* children are in stacking order, try the topmost first */
+  for (i = n_children; i > 0 && client == None; i--)
+    client = find_client_window (xdisplay, children[i - 1], wm_state);
+
+  if (children != NULL)
+    XFree (children);
+
+  return client;
+}
+
+/* The window at a point, like a window manager sees it: the client window
+ * (the one with WM_STATE) inside the frame, or the top-level window itself
+ * without a window manager. Returns NULL for the desktop.
+ */
+static GdkWindow *
+find_window_at_point (gint x,
+                      gint y)
+{
+  GdkDisplay *display;
+  Display *xdisplay;
+  Window xroot;
+  Window child;
+  Window client;
+  gint scale;
+  gint dest_x;
+  gint dest_y;
+  GdkWindow *window;
+
+  display = gdk_display_get_default ();
+  xdisplay = gdk_x11_display_get_xdisplay (display);
+  xroot = gdk_x11_get_default_root_xwindow ();
+  scale = get_window_scaling_factor ();
+  child = None;
+  client = None;
+
+  gdk_x11_display_error_trap_push (display);
+
+  XTranslateCoordinates (xdisplay, xroot, xroot, x * scale, y * scale,
+                         &dest_x, &dest_y, &child);
+
+  if (child != None)
+    {
+      Atom wm_state;
+
+      wm_state = XInternAtom (xdisplay, "WM_STATE", False);
+      client = find_client_window (xdisplay, child, wm_state);
+
+      if (client == None)
+        client = child;
+    }
+
+  gdk_x11_display_error_trap_pop_ignored (display);
+
+  if (client == None)
+    return NULL;
+
+  window = gdk_x11_window_foreign_new_for_display (display, client);
+
+  if (window != NULL && window_is_desktop (window))
+    g_clear_object (&window);
+
+  return window;
+}
+
+static gchar *
+build_filename (void)
+{
+  GDateTime *now;
+  gchar *timestamp;
+  gchar *filename;
+
+  now = g_date_time_new_now_local ();
+  timestamp = g_date_time_format (now, "%Y-%m-%d %H-%M-%S");
+  g_date_time_unref (now);
+
+  /* Translators: this is the name of the file that the screenshot is
+   * saved to. The placeholder is a timestamp, e.g. "2017-05-21 12-24-03".
+   */
+  filename = g_strdup_printf (_("Screenshot from %s"), timestamp);
+  g_free (timestamp);
+
+  return filename;
+}
+
+static void
+complete_interactive_screenshot (GfScreenshotGen       *screenshot_gen,
+                                 GDBusMethodInvocation *invocation,
+                                 gboolean               result,
+                                 const gchar           *filename)
+{
+  gchar *uri;
+
+  uri = NULL;
+
+  if (result)
+    uri = g_filename_to_uri (filename, NULL, NULL);
+
+  gf_screenshot_gen_complete_interactive_screenshot (screenshot_gen,
+                                                     invocation,
+                                                     uri != NULL,
+                                                     uri != NULL ? uri : "");
+
+  g_free (uri);
+}
+
+static void
+interactive_screenshot_cb (GObject      *object,
+                           GAsyncResult *result,
+                           gpointer      user_data)
+{
+  SelectData *data;
+  GError *error;
+  GfSelectAreaMode mode;
+  GdkRectangle rect;
+  GdkWindow *window;
+  ScreenshotType type;
+  gchar *filename;
+
+  data = user_data;
+  error = NULL;
+
+  if (!gf_select_area_select_finish (GF_SELECT_AREA (object), result,
+                                     &mode, &rect, &error))
+    {
+      g_dbus_method_invocation_take_error (data->invocation, error);
+      select_data_free (data);
+
+      return;
+    }
+
+  window = NULL;
+
+  if (mode == GF_SELECT_AREA_MODE_POINT)
+    window = find_window_at_point (rect.x, rect.y);
+
+  if (mode == GF_SELECT_AREA_MODE_AREA)
+    {
+      type = SCREENSHOT_AREA;
+    }
+  else if (window != NULL)
+    {
+      type = SCREENSHOT_WINDOW;
+    }
+  else
+    {
+      /* Enter, or a click on the desktop */
+      type = SCREENSHOT_SCREEN;
+
+      rect.x = rect.y = 0;
+      get_screen_size (&rect.width, &rect.height,
+                       get_window_scaling_factor ());
+    }
+
+  filename = build_filename ();
+
+  take_screenshot (data->screenshot, data->invocation, type, window,
+                   TRUE, FALSE, rect.x, rect.y, rect.width, rect.height,
+                   complete_interactive_screenshot, FALSE, filename);
+
+  g_free (filename);
+  g_clear_object (&window);
+  select_data_free (data);
+}
+
+static gboolean
+handle_interactive_screenshot (GfScreenshotGen       *screenshot_gen,
+                               GDBusMethodInvocation *invocation,
+                               GfScreenshot          *screenshot)
+{
+  if (g_settings_get_boolean (screenshot->lockdown, "disable-save-to-disk"))
+    {
+      gf_screenshot_gen_complete_interactive_screenshot (screenshot_gen,
+                                                         invocation,
+                                                         FALSE, "");
+
+      return TRUE;
+    }
+
+  start_selection (screenshot, invocation,
+                   GF_SELECT_AREA_MODE_AREA |
+                   GF_SELECT_AREA_MODE_POINT |
+                   GF_SELECT_AREA_MODE_SCREEN,
+                   interactive_screenshot_cb);
+
+  return TRUE;
+}
+
+static void
+pick_color_cb (GObject      *object,
+               GAsyncResult *result,
+               gpointer      user_data)
+{
+  SelectData *data;
+  GError *error;
+  GdkRectangle rect;
+  GdkPixbuf *pixbuf;
+  const guchar *pixel;
+  GVariantBuilder builder;
+
+  data = user_data;
+  error = NULL;
+
+  if (!gf_select_area_select_finish (GF_SELECT_AREA (object), result,
+                                     NULL, &rect, &error))
+    {
+      g_dbus_method_invocation_take_error (data->invocation, error);
+      select_data_free (data);
+
+      return;
+    }
+
+  pixbuf = gdk_pixbuf_get_from_window (gdk_get_default_root_window (),
+                                       rect.x, rect.y, 1, 1);
+
+  if (pixbuf == NULL)
+    {
+      g_dbus_method_invocation_return_error (data->invocation, G_IO_ERROR,
+                                             G_IO_ERROR_FAILED,
+                                             "Failed to read the picked pixel");
+      select_data_free (data);
+
+      return;
+    }
+
+  pixel = gdk_pixbuf_read_pixels (pixbuf);
+
+  g_variant_builder_init (&builder, G_VARIANT_TYPE_VARDICT);
+  g_variant_builder_add (&builder, "{sv}", "color",
+                         g_variant_new ("(ddd)",
+                                        pixel[0] / 255.0,
+                                        pixel[1] / 255.0,
+                                        pixel[2] / 255.0));
+
+  gf_screenshot_gen_complete_pick_color (data->screenshot->screenshot_gen,
+                                         data->invocation,
+                                         g_variant_builder_end (&builder));
+
+  g_object_unref (pixbuf);
+  select_data_free (data);
+}
+
+static gboolean
+handle_pick_color (GfScreenshotGen       *screenshot_gen,
+                   GDBusMethodInvocation *invocation,
+                   GfScreenshot          *screenshot)
+{
+  start_selection (screenshot, invocation,
+                   GF_SELECT_AREA_MODE_POINT,
+                   pick_color_cb);
+
+  return TRUE;
+}
+
 static void
 bus_acquired_handler (GDBusConnection *connection,
                       const gchar     *name,
@@ -1490,6 +1781,10 @@ bus_acquired_handler (GDBusConnection *connection,
                     G_CALLBACK (handle_flash_area), screenshot);
   g_signal_connect (screenshot_gen, "handle-select-area",
                     G_CALLBACK (handle_select_area), screenshot);
+  g_signal_connect (screenshot_gen, "handle-interactive-screenshot",
+                    G_CALLBACK (handle_interactive_screenshot), screenshot);
+  g_signal_connect (screenshot_gen, "handle-pick-color",
+                    G_CALLBACK (handle_pick_color), screenshot);
 
   error = NULL;
   exported = g_dbus_interface_skeleton_export (skeleton, connection,
