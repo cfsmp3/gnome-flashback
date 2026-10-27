@@ -45,6 +45,10 @@ guint            gf_keybindings_grab           (GfKeybindings *keybindings,
 gboolean         gf_keybindings_ungrab         (GfKeybindings *keybindings,
                                                 guint          action);
 
+guint            gf_keybindings_get_action     (GfKeybindings *keybindings,
+                                                guint          keycode,
+                                                guint          state);
+
 guint            gf_keybindings_get_keyval     (GfKeybindings *keybindings,
                                                 guint          action);
 

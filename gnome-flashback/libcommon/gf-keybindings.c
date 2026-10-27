@@ -687,43 +687,51 @@ process_iso_group (GfKeybindings *keybindings,
   return processed;
 }
 
+static Keybinding *
+find_keybinding (GfKeybindings *keybindings,
+                 guint          keycode,
+                 guint          state)
+{
+  GHashTableIter iter;
+  gpointer value;
+
+  state &= 0xff & ~(keybindings->ignored_mask);
+
+  g_hash_table_iter_init (&iter, keybindings->keybindings);
+  while (g_hash_table_iter_next (&iter, NULL, &value))
+    {
+      Keybinding *keybinding;
+
+      keybinding = (Keybinding *) value;
+
+      if (keybinding->keycode == keycode && keybinding->mask == state)
+        return keybinding;
+    }
+
+  return NULL;
+}
+
 static gboolean
 process_event (GfKeybindings *keybindings,
                XEvent        *event)
 {
-  gboolean processed;
-  guint state;
-  GList *values;
-  GList *l;
+  Keybinding *keybinding;
 
   if (event->type == KeyRelease)
     return FALSE;
 
-  processed = FALSE;
-  state = event->xkey.state & 0xff & ~(keybindings->ignored_mask);
-  values = g_hash_table_get_values (keybindings->keybindings);
+  keybinding = find_keybinding (keybindings,
+                                event->xkey.keycode,
+                                event->xkey.state);
 
-  for (l = values; l; l = l->next)
-    {
-      Keybinding *keybinding;
+  if (keybinding == NULL)
+    return FALSE;
 
-      keybinding = (Keybinding *) l->data;
+  XUngrabKeyboard (keybindings->xdisplay, event->xkey.time);
+  g_signal_emit (keybindings, signals[SIGNAL_ACCELERATOR_ACTIVATED],
+                 0, keybinding->action, NULL, 0, event->xkey.time);
 
-      if (keybinding->keycode == event->xkey.keycode &&
-          keybinding->mask == state)
-        {
-          XUngrabKeyboard (keybindings->xdisplay, event->xkey.time);
-          g_signal_emit (keybindings, signals[SIGNAL_ACCELERATOR_ACTIVATED],
-                         0, keybinding->action, NULL, 0, event->xkey.time);
-
-          processed = TRUE;
-          break;
-        }
-    }
-
-  g_list_free (values);
-
-  return processed;
+  return TRUE;
 }
 
 static GdkFilterReturn
@@ -999,6 +1007,33 @@ gf_keybindings_ungrab (GfKeybindings *keybindings,
   g_hash_table_remove (keybindings->keybindings, paction);
 
   return TRUE;
+}
+
+/**
+ * gf_keybindings_get_action:
+ * @keybindings: a #GfKeybindings
+ * @keycode: the hardware keycode of a key press
+ * @state: the modifier state of the key press
+ *
+ * Finds the keybinding that matches a key press. This is meant for key
+ * presses that do not reach the keybinding grabs, for example while a
+ * window of this process has grabbed the keyboard.
+ *
+ * Returns: the keybinding action, or 0 if no keybinding matches.
+ */
+guint
+gf_keybindings_get_action (GfKeybindings *keybindings,
+                           guint          keycode,
+                           guint          state)
+{
+  Keybinding *keybinding;
+
+  keybinding = find_keybinding (keybindings, keycode, state);
+
+  if (keybinding == NULL)
+    return 0;
+
+  return keybinding->action;
 }
 
 guint

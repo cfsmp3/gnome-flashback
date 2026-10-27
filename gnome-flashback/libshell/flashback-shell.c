@@ -46,6 +46,7 @@ struct _FlashbackShell
   GfKeybindings           *keybindings;
   GHashTable              *grabbed_accelerators;
   GHashTable              *grabbers;
+  GHashTable              *action_modes;
 
   /* monitor labeler */
   GfMonitorManager        *monitor_manager;
@@ -88,6 +89,26 @@ build_parameters (const gchar *device_node,
 }
 
 static void
+emit_accelerator_activated (FlashbackShell *shell,
+                            guint           action,
+                            const gchar    *device_node,
+                            guint           device_id,
+                            guint           timestamp,
+                            guint           action_mode)
+{
+  GVariant *parameters;
+
+  if (shell->iface == NULL)
+    return;
+
+  parameters = build_parameters (device_node, device_id, timestamp, action_mode);
+
+  gf_shell_gen_emit_accelerator_activated (GF_SHELL_GEN (shell->iface),
+                                           action,
+                                           parameters);
+}
+
+static void
 accelerator_activated (GfKeybindings *keybindings,
                        guint          action,
                        const gchar   *device_node,
@@ -95,15 +116,12 @@ accelerator_activated (GfKeybindings *keybindings,
                        guint          timestamp,
                        gpointer       user_data)
 {
-	FlashbackShell *shell;
-	GfShellGen *shell_gen;
-	GVariant *parameters;
-
-	shell = FLASHBACK_SHELL (user_data);
-	shell_gen = GF_SHELL_GEN (shell->iface);
-	parameters = build_parameters (device_node, device_id, timestamp, 0);
-
-	gf_shell_gen_emit_accelerator_activated (shell_gen, action, parameters);
+  emit_accelerator_activated (FLASHBACK_SHELL (user_data),
+                              action,
+                              device_node,
+                              device_id,
+                              timestamp,
+                              FLASHBACK_ACTION_MODE_NORMAL);
 }
 
 static gint
@@ -112,14 +130,30 @@ real_grab (FlashbackShell *shell,
            guint           mode_flags,
            guint           grab_flags)
 {
-  return gf_keybindings_grab (shell->keybindings, accelerator);
+  guint action;
+
+  action = gf_keybindings_grab (shell->keybindings, accelerator);
+
+  if (action != 0)
+    {
+      g_hash_table_insert (shell->action_modes,
+                           GUINT_TO_POINTER (action),
+                           GUINT_TO_POINTER (mode_flags));
+    }
+
+  return action;
 }
 
 static gboolean
 real_ungrab (FlashbackShell *shell,
              gint            action)
 {
-  return gf_keybindings_ungrab (shell->keybindings, action);
+  if (!gf_keybindings_ungrab (shell->keybindings, action))
+    return FALSE;
+
+  g_hash_table_remove (shell->action_modes, GUINT_TO_POINTER (action));
+
+  return TRUE;
 }
 
 static void
@@ -509,6 +543,8 @@ flashback_shell_finalize (GObject *object)
       shell->grabbers = NULL;
     }
 
+  g_clear_pointer (&shell->action_modes, g_hash_table_destroy);
+
   g_clear_object (&shell->keybindings);
   g_clear_object (&shell->labeler);
   g_clear_object (&shell->osd);
@@ -532,6 +568,7 @@ flashback_shell_init (FlashbackShell *shell)
 {
   shell->grabbed_accelerators = g_hash_table_new_full (NULL, NULL, NULL, g_free);
   shell->grabbers = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
+  shell->action_modes = g_hash_table_new (NULL, NULL);
 
   shell->keybindings = gf_keybindings_new ();
 
@@ -563,4 +600,46 @@ flashback_shell_set_monitor_manager (FlashbackShell   *shell,
                                      GfMonitorManager *monitor_manager)
 {
   shell->monitor_manager = monitor_manager;
+}
+
+/**
+ * flashback_shell_handle_key_event:
+ * @shell: a #FlashbackShell
+ * @event: a key press event
+ * @action_mode: the current action mode
+ *
+ * Activates the accelerator that matches @event if it was grabbed for
+ * @action_mode. This is used for key presses that do not reach the
+ * keybinding grabs because a window of this process has grabbed the
+ * keyboard, such as the lock screen.
+ *
+ * Returns: %TRUE if an accelerator was activated.
+ */
+gboolean
+flashback_shell_handle_key_event (FlashbackShell      *shell,
+                                  GdkEventKey         *event,
+                                  FlashbackActionMode  action_mode)
+{
+  guint action;
+  guint mode_flags;
+
+  if (event->type != GDK_KEY_PRESS)
+    return FALSE;
+
+  action = gf_keybindings_get_action (shell->keybindings,
+                                      event->hardware_keycode,
+                                      event->state);
+
+  if (action == 0)
+    return FALSE;
+
+  mode_flags = GPOINTER_TO_UINT (g_hash_table_lookup (shell->action_modes,
+                                                      GUINT_TO_POINTER (action)));
+
+  if ((mode_flags & action_mode) == 0)
+    return FALSE;
+
+  emit_accelerator_activated (shell, action, NULL, 0, event->time, action_mode);
+
+  return TRUE;
 }
