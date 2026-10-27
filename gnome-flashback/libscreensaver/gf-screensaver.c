@@ -388,3 +388,10 @@ gf_screensaver_set_input_sources (GfScreensaver  *self,
 {
   gf_manager_set_input_sources (self->manager, input_sources);
 }
+
+void
+gf_screensaver_set_shell (GfScreensaver  *self,
+                          FlashbackShell *shell)
+{
+  gf_manager_set_shell (self->manager, shell);
+}

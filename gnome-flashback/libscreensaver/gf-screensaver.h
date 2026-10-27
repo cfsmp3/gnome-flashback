@@ -20,6 +20,7 @@
 
 #include "backends/gf-monitor-manager.h"
 #include "libinput-sources/gf-input-sources.h"
+#include "libshell/flashback-shell.h"
 
 G_BEGIN_DECLS
 
@@ -33,6 +34,9 @@ void           gf_screensaver_set_monitor_manager (GfScreensaver    *self,
 
 void           gf_screensaver_set_input_sources   (GfScreensaver    *self,
                                                    GfInputSources   *input_sources);
+
+void           gf_screensaver_set_shell           (GfScreensaver    *self,
+                                                   FlashbackShell   *shell);
 
 G_END_DECLS
 
