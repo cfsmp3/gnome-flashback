@@ -656,3 +656,12 @@ gf_input_sources_create_button (GfInputSources *self)
 {
   return gf_input_sources_button_new (self->input_source_manager);
 }
+
+gboolean
+gf_input_sources_handle_key_event (GfInputSources *self,
+                                   GdkEventKey    *event)
+{
+  return gf_input_source_manager_handle_key_event (self->input_source_manager,
+                                                   event->hardware_keycode,
+                                                   event->state);
+}

@@ -26,9 +26,12 @@ G_BEGIN_DECLS
 G_DECLARE_FINAL_TYPE (GfInputSources, gf_input_sources,
                       GF, INPUT_SOURCES, GObject)
 
-GfInputSources *gf_input_sources_new           (void);
+GfInputSources *gf_input_sources_new              (void);
 
-GtkWidget      *gf_input_sources_create_button (GfInputSources *self);
+GtkWidget      *gf_input_sources_create_button    (GfInputSources *self);
+
+gboolean        gf_input_sources_handle_key_event (GfInputSources *self,
+                                                   GdkEventKey    *event);
 
 G_END_DECLS
 
