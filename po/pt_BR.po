@@ -6,137 +6,24 @@
 # Enrico Nicoletto <hiko@duck.com>, 2014, 2017, 2022.
 # Matheus Barbosa <mdpb.matheus@gmail.com>, 2022.
 # Rafael Fontenelle <rafaelff@gnome.org>, 2014-2024.
+# Juliano de Souza Camargo <julianosc@pm.me>, 2026.
 #
 msgid ""
 msgstr ""
 "Project-Id-Version: gnome-flashback master\n"
 "Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/gnome-flashback/"
 "issues/\n"
-"POT-Creation-Date: 2024-09-01 21:37+0000\n"
-"PO-Revision-Date: 2024-10-01 22:08-0300\n"
-"Last-Translator: Rafael Fontenelle <rafaelff@gnome.org>\n"
-"Language-Team: Brazilian Portuguese <https://br.gnome.org/traducao>\n"
+"POT-Creation-Date: 2026-11-01 16:16+0000\n"
+"PO-Revision-Date: 2026-11-30 10:04-0300\n"
+"Last-Translator: Juliano de Souza Camargo <julianosc@pm.me>\n"
+"Language-Team: Brazilian Portuguese <https://br.gnome.org/traducao/>\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=(n > 1)\n"
-"X-Generator: Gtranslator 46.1\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"X-Generator: Gtranslator 51.0\n"
 "X-Project-Style: gnome\n"
-
-#: backends/gf-monitor.c:135
-msgid "Built-in display"
-msgstr "Tela embutida"
-
-#: backends/gf-monitor.c:169
-#: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:433
-msgid "Unknown"
-msgstr "Desconhecido"
-
-#: backends/gf-monitor.c:171
-msgid "Unknown Display"
-msgstr "Tela desconhecida"
-
-#: backends/gf-monitor.c:180
-#, c-format
-msgctxt ""
-"This is a monitor vendor name, followed by a size in inches, like 'Dell 15\"'"
-msgid "%s %s"
-msgstr "%s %s"
-
-#: backends/gf-monitor.c:194
-#, c-format
-msgctxt ""
-"This is a monitor vendor name followed by product/model name where size in "
-"inches could not be calculated, e.g. Dell U2414H"
-msgid "%s %s"
-msgstr "%s %s"
-
-#. Translators: this is a filename used for screencast
-#. * recording, where "%d" and "%t" date and time, e.g.
-#. * "Screencast from 07-17-2013 10:00:46 PM.webm"
-#: daemons/media-keys/gsd-media-keys-manager.c:551
-#, no-c-format
-msgid "Screencast from %d %t.webm"
-msgstr "Gravação de tela de %d %t.webm"
-
-#. translators: this is the name of the file that gets made up
-#. * with the screenshot
-#: daemons/media-keys/gsd-screenshot-utils.c:240
-#, c-format
-msgid "Screenshot from %s"
-msgstr "Capturas de tela de %s"
-
-#: daemons/polkit/flashback-authenticator.c:100
-#, c-format
-msgid "_Password for %s:"
-msgstr "_Senha para %s:"
-
-#: daemons/polkit/flashback-authenticator.c:104
-#: daemons/polkit/flashback-polkit-dialog.ui:99
-#: gnome-flashback/libscreensaver/gf-unlock-dialog.c:366
-msgid "_Password:"
-msgstr "_Senha:"
-
-#: daemons/polkit/flashback-authenticator.c:259
-msgid "Your authentication attempt was unsuccessful. Please try again."
-msgstr "Sua tentativa de autenticação falhou. Por favor, tente novamente."
-
-#: daemons/polkit/flashback-listener.c:139
-msgid "Authentication dialog was dismissed by the user"
-msgstr "Diálogo de autenticação foi fechado pelo usuário"
-
-#: daemons/polkit/flashback-polkit-dialog.c:202
-msgid ""
-"An application is attempting to perform an action that requires privileges. "
-"Authentication as one of the users below is required to perform this action."
-msgstr ""
-"Um aplicativo está tentando realizar uma ação que requer privilégios. É "
-"necessário se autenticar como um dos usuários abaixo para realizar esta ação."
-
-#: daemons/polkit/flashback-polkit-dialog.c:212
-#: daemons/polkit/flashback-polkit-dialog.ui:68
-msgid ""
-"An application is attempting to perform an action that requires privileges. "
-"Authentication is required to perform this action."
-msgstr ""
-"Um aplicativo está tentando realizar uma ação que requer privilégios. É "
-"necessário se autenticar para realizar esta ação."
-
-#: daemons/polkit/flashback-polkit-dialog.c:217
-msgid ""
-"An application is attempting to perform an action that requires privileges. "
-"Authentication as the super user is required to perform this action."
-msgstr ""
-"Um aplicativo está tentando realizar uma ação que requer privilégios. É "
-"necessário se autenticar como super usuário para realizar esta ação."
-
-#: daemons/polkit/flashback-polkit-dialog.c:386
-msgid "Select user..."
-msgstr "Selecione usuário…"
-
-#: daemons/polkit/flashback-polkit-dialog.c:425
-#, c-format
-msgid "%s (%s)"
-msgstr "%s (%s)"
-
-#: daemons/polkit/flashback-polkit-dialog.c:600
-msgid "Action:"
-msgstr "Ação:"
-
-#: daemons/polkit/flashback-polkit-dialog.c:603
-#, c-format
-msgid "Click to edit %s"
-msgstr "Clique para editar %s"
-
-#: daemons/polkit/flashback-polkit-dialog.c:611
-msgid "Vendor:"
-msgstr "Fornecedor:"
-
-#: daemons/polkit/flashback-polkit-dialog.c:614
-#, c-format
-msgid "Click to open %s"
-msgstr "Clique para abrir %s"
 
 #: daemons/polkit/flashback-polkit-dialog.ui:8
 msgid "Authenticate"
@@ -146,12 +33,23 @@ msgstr "Autenticar"
 msgid "<big><b>Title</b></big>"
 msgstr "<big><b>Título</b></big>"
 
+#: daemons/polkit/flashback-polkit-dialog.ui:68
+msgid ""
+"An application is attempting to perform an action that requires privileges. "
+"Authentication is required to perform this action."
+msgstr ""
+"Um aplicativo está tentando realizar uma ação que requer privilégios. É "
+"necessário se autenticar para realizar esta ação."
+
+#: daemons/polkit/flashback-polkit-dialog.ui:99
+msgid "_Password:"
+msgstr "_Senha:"
+
 #: daemons/polkit/flashback-polkit-dialog.ui:192
 msgid "<small><b>_Details</b></small>"
 msgstr "<small><b>_Detalhes</b></small>"
 
 #: daemons/polkit/flashback-polkit-dialog.ui:213
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:785
 msgid "_Cancel"
 msgstr "_Cancelar"
 
@@ -159,72 +57,56 @@ msgstr "_Cancelar"
 msgid "_Authenticate"
 msgstr "_Autenticar"
 
-#: data/applications/gnome-flashback.desktop.in:4
+#: data/applications/gnome-flashback.desktop.in:3
 msgid "GNOME Flashback"
 msgstr "GNOME Flashback"
 
-#: data/autostart/gnome-flashback-clipboard.desktop.in.in:4
-msgid "Clipboard (GNOME Flashback)"
-msgstr "Área de transferência (GNOME Flashback)"
-
-#: data/autostart/gnome-flashback-geoclue-demo-agent.desktop.in.in:3
+#: data/autostart/gnome-flashback-geoclue-demo-agent.desktop.in.in:2
 msgid "Geoclue Demo agent (GNOME Flashback)"
 msgstr "Agente de demonstração do geoclue (GNOME Flashback)"
 
-#: data/autostart/gnome-flashback-geoclue-demo-agent.desktop.in.in:4
+#: data/autostart/gnome-flashback-geoclue-demo-agent.desktop.in.in:3
 msgid "Demo geoclue agent"
 msgstr "Agente geoclue de demonstração"
 
-#: data/autostart/gnome-flashback-geoclue-demo-agent.desktop.in.in:5
+#: data/autostart/gnome-flashback-geoclue-demo-agent.desktop.in.in:4
 msgid "geolocation;"
 msgstr "geolocalização;"
 
-#: data/autostart/gnome-flashback-idle-monitor.desktop.in.in:4
-msgid "Idle Monitor (GNOME Flashback)"
-msgstr "Monitor ocioso (GNOME Flashback)"
-
-#: data/autostart/gnome-flashback-media-keys.desktop.in.in:4
-msgid "MediaKeys (GNOME Flashback)"
-msgstr "Atalhos de mídia (GNOME Flashback)"
-
-#: data/autostart/gnome-flashback-nm-applet.desktop.in:3
+#: data/autostart/gnome-flashback-nm-applet.desktop.in:2
 msgid "Network (GNOME Flashback)"
 msgstr "Rede (GNOME Flashback)"
 
-#: data/autostart/gnome-flashback-nm-applet.desktop.in:4
+#: data/autostart/gnome-flashback-nm-applet.desktop.in:3
 msgid "Manage your network connections"
 msgstr "Gerencie suas conexões de rede"
 
-#: data/autostart/gnome-flashback-polkit.desktop.in.in:4
-msgid "Polkit (GNOME Flashback)"
-msgstr "Polkit (GNOME Flashback)"
-
-#: data/directories/X-GNOME-Flashback-Science.directory.desktop.in:4
+#: data/directories/X-GNOME-Flashback-Science.directory.desktop.in:3
 msgid "Science"
 msgstr "Ciência"
 
-#: data/directories/X-GNOME-Flashback-Science.directory.desktop.in:5
+#: data/directories/X-GNOME-Flashback-Science.directory.desktop.in:4
 msgid "Scientific applications"
 msgstr "Aplicativos científicos"
 
-#: data/directories/X-GNOME-Flashback-Settings.directory.desktop.in:4
+#: data/directories/X-GNOME-Flashback-Settings.directory.desktop.in:3
 msgid "Preferences"
 msgstr "Preferências"
 
-#: data/directories/X-GNOME-Flashback-Settings.directory.desktop.in:5
+#: data/directories/X-GNOME-Flashback-Settings.directory.desktop.in:4
 msgid "Personal preferences"
 msgstr "Preferências pessoais"
 
-#: data/directories/X-GNOME-Flashback-Settings-System.directory.desktop.in:4
+#: data/directories/X-GNOME-Flashback-Settings-System.directory.desktop.in:3
 msgid "Administration"
 msgstr "Administração"
 
-#: data/directories/X-GNOME-Flashback-Settings-System.directory.desktop.in:5
+#: data/directories/X-GNOME-Flashback-Settings-System.directory.desktop.in:4
 msgid "Change system-wide settings (affects all users)"
 msgstr "Altere configurações de todo o sistema (afeta todos os usuários)"
 
 #: data/keybindings/50-gnome-flashback-screenshots.xml:6
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:84
+#: data/schemas/org.gnome.gnome-flashback.gschema.xml:67
 msgid "Screenshots"
 msgstr "Capturas de tela"
 
@@ -288,19 +170,14 @@ msgstr ""
 "removível."
 
 #: data/schemas/org.gnome.gnome-flashback.gschema.xml:22
-msgid "Clipboard"
-msgstr "Área de transferência"
-
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:27
-#: gnome-flashback/libdesktop/gf-desktop-window.c:824
 msgid "Desktop"
 msgstr "Área de trabalho"
 
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:32
+#: data/schemas/org.gnome.gnome-flashback.gschema.xml:27
 msgid "End session dialog"
 msgstr "Diálogo de finalização de sessão"
 
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:33
+#: data/schemas/org.gnome.gnome-flashback.gschema.xml:28
 msgid ""
 "If set to true, then GNOME Flashback application will be used to show the "
 "end session dialog."
@@ -308,27 +185,15 @@ msgstr ""
 "Se ligado, o aplicativo GNOME Flashback será usado para mostrar o diálogo de "
 "finalização da sessão."
 
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:38
-msgid "Idle monitor"
-msgstr "Monitor ocioso"
-
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:39
-msgid ""
-"If set to true, then GNOME Flashback application will be used for user "
-"activity monitoring."
-msgstr ""
-"Se ligado, o aplicativo GNOME Flashback será usado para o monitoramento das "
-"atividades do usuário."
-
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:44
+#: data/schemas/org.gnome.gnome-flashback.gschema.xml:33
 msgid "Input settings"
 msgstr "Configurações de entrada"
 
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:49
+#: data/schemas/org.gnome.gnome-flashback.gschema.xml:38
 msgid "Keyboard layouts and input methods"
 msgstr "Layouts de teclado e métodos de entrada"
 
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:50
+#: data/schemas/org.gnome.gnome-flashback.gschema.xml:39
 msgid ""
 "If set to true, then GNOME Flashback application will be used to manage "
 "keyboard layouts and input methods."
@@ -336,11 +201,11 @@ msgstr ""
 "Se ligado, o aplicativo GNOME Flashback será usado para gerenciar layouts de "
 "teclado e métodos de entrada."
 
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:55
+#: data/schemas/org.gnome.gnome-flashback.gschema.xml:44
 msgid "Notification daemon"
 msgstr "Daemon de notificação"
 
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:56
+#: data/schemas/org.gnome.gnome-flashback.gschema.xml:45
 msgid ""
 "If set to true, then GNOME Flashback application will be used to manage "
 "notifications."
@@ -348,25 +213,15 @@ msgstr ""
 "Se definido como verdadeiro, o aplicativo GNOME Flashback será usado para "
 "gerenciar notificações."
 
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:61
-msgid "Authentication agent for polkit"
-msgstr "Agente de autenticação para polkit"
-
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:62
-msgid ""
-"This is the same authentication agent that was provided by PolicyKit-gnome."
-msgstr ""
-"Este é o mesmo agente de autenticação que era fornecido pelo PolicyKit-gnome."
-
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:67
+#: data/schemas/org.gnome.gnome-flashback.gschema.xml:50
 msgid "Root background"
 msgstr "Plano de fundo do root"
 
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:72
+#: data/schemas/org.gnome.gnome-flashback.gschema.xml:55
 msgid "Screencasts"
 msgstr "Sequência de telas"
 
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:73
+#: data/schemas/org.gnome.gnome-flashback.gschema.xml:56
 msgid ""
 "If set to true, then GNOME Flashback application will be used to record the "
 "screen."
@@ -374,11 +229,11 @@ msgstr ""
 "Se ligado, o aplicativo GNOME Flashback será usado para gravar a sequência "
 "de telas."
 
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:78
+#: data/schemas/org.gnome.gnome-flashback.gschema.xml:61
 msgid "Screensaver"
 msgstr "Protetor de tela"
 
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:79
+#: data/schemas/org.gnome.gnome-flashback.gschema.xml:62
 msgid ""
 "If set to true, then GNOME Flashback application will be used as a "
 "screensaver."
@@ -386,27 +241,27 @@ msgstr ""
 "Se definido como verdadeiro, o aplicativo GNOME Flashback será usado como um "
 "protetor de tela."
 
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:85
+#: data/schemas/org.gnome.gnome-flashback.gschema.xml:68
 msgid ""
 "If set to true, then GNOME Flashback application will be used to take "
 "screenshots."
 msgstr ""
 "Se ligado, o aplicativo GNOME Flashback será usado para capturar telas."
 
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:90
+#: data/schemas/org.gnome.gnome-flashback.gschema.xml:73
 msgid "Shell"
 msgstr "Shell"
 
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:91
+#: data/schemas/org.gnome.gnome-flashback.gschema.xml:74
 msgid ""
 "If set to true, then GNOME Flashback application will be used as a shell."
 msgstr "Se ligado, o aplicativo GNOME Flashback será usado como um shell."
 
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:96
+#: data/schemas/org.gnome.gnome-flashback.gschema.xml:79
 msgid "Status Notifier Watcher"
 msgstr "Monitor do notificador de status"
 
-#: data/schemas/org.gnome.gnome-flashback.gschema.xml:97
+#: data/schemas/org.gnome.gnome-flashback.gschema.xml:80
 msgid ""
 "If set to true, then GNOME Flashback application will be used as Status "
 "Notifier Watcher."
@@ -456,7 +311,6 @@ msgid "The size of desktop icons."
 msgstr "O tamanho dos ícones da área de trabalho."
 
 #: data/schemas/org.gnome.gnome-flashback.desktop.icons.gschema.xml:11
-#: gnome-flashback/libdesktop/gf-icon-view.c:1332
 msgid "Placement"
 msgstr "Posicionamento"
 
@@ -469,7 +323,6 @@ msgstr ""
 "Isso controla como ícones são posicionados na área de trabalho."
 
 #: data/schemas/org.gnome.gnome-flashback.desktop.icons.gschema.xml:17
-#: gnome-flashback/libdesktop/gf-icon-view.c:1338
 msgid "Sort by"
 msgstr "Ordenar por"
 
@@ -574,10 +427,58 @@ msgid "Binding to record a short video of the screen"
 msgstr "Atalho para gravar uma breve gravação de tela"
 
 #: data/schemas/org.gnome.gnome-flashback.keybindings.gschema.xml:47
+msgid "Screen brightness up"
+msgstr "Aumentar brilho da tela"
+
+#: data/schemas/org.gnome.gnome-flashback.keybindings.gschema.xml:48
+msgid "Binding to increase the screen brightness."
+msgstr "Atalho para aumentar o brilho da tela."
+
+#: data/schemas/org.gnome.gnome-flashback.keybindings.gschema.xml:53
+msgid "Screen brightness up on current monitor"
+msgstr "Aumentar o brilho da tela no monitor atual"
+
+#: data/schemas/org.gnome.gnome-flashback.keybindings.gschema.xml:54
+msgid "Binding to increase the brightness of the monitor under the pointer."
+msgstr "Atalho para aumentar o brilho do monitor abaixo do indicador."
+
+#: data/schemas/org.gnome.gnome-flashback.keybindings.gschema.xml:59
+msgid "Screen brightness down"
+msgstr "Diminuir brilho da tela"
+
+#: data/schemas/org.gnome.gnome-flashback.keybindings.gschema.xml:60
+msgid "Binding to decrease the screen brightness."
+msgstr "Atalho para diminuir o brilho da tela."
+
+#: data/schemas/org.gnome.gnome-flashback.keybindings.gschema.xml:65
+msgid "Screen brightness down on current monitor"
+msgstr "Diminuir o brilho da tela no monitor atual"
+
+#: data/schemas/org.gnome.gnome-flashback.keybindings.gschema.xml:66
+msgid "Binding to decrease the brightness of the monitor under the pointer."
+msgstr "Atalho para diminuir o brilho no monitor abaixo do indicador."
+
+#: data/schemas/org.gnome.gnome-flashback.keybindings.gschema.xml:71
+msgid "Screen brightness cycle"
+msgstr "Ciclo de brilho da tela"
+
+#: data/schemas/org.gnome.gnome-flashback.keybindings.gschema.xml:72
+msgid "Binding to cycle the screen brightness."
+msgstr "Atalho para alternar o brilho da tela."
+
+#: data/schemas/org.gnome.gnome-flashback.keybindings.gschema.xml:77
+msgid "Screen brightness cycle on current monitor"
+msgstr "Alternar o brilho da tela no monitor atual"
+
+#: data/schemas/org.gnome.gnome-flashback.keybindings.gschema.xml:78
+msgid "Binding to cycle the brightness of the monitor under the pointer."
+msgstr "Atalho para alternar o brilho do monitor abaixo do indicador."
+
+#: data/schemas/org.gnome.gnome-flashback.keybindings.gschema.xml:83
 msgid "Maximum length of screen recordings"
 msgstr "Comprimento máximo de gravações de tela"
 
-#: data/schemas/org.gnome.gnome-flashback.keybindings.gschema.xml:48
+#: data/schemas/org.gnome.gnome-flashback.keybindings.gschema.xml:84
 msgid ""
 "The maximum length of single screen cast recordings in seconds or 0 for "
 "unlimited"
@@ -629,19 +530,19 @@ msgstr "_Manter mudanças"
 msgid "Confirm Changes"
 msgstr "Confirmar mudanças"
 
-#: data/xsessions/gnome-flashback-compiz.desktop.in.in:3
+#: data/xsessions/gnome-flashback-compiz.desktop.in.in:2
 msgid "GNOME Flashback (Compiz)"
 msgstr "GNOME Flashback (Compiz)"
 
-#: data/xsessions/gnome-flashback-compiz.desktop.in.in:4
+#: data/xsessions/gnome-flashback-compiz.desktop.in.in:3
 msgid "This session logs you into GNOME Flashback with Compiz"
 msgstr "Essa sessão se inicia no GNOME Flashback com Compiz"
 
-#: data/xsessions/gnome-flashback-metacity.desktop.in.in:3
+#: data/xsessions/gnome-flashback-metacity.desktop.in.in:2
 msgid "GNOME Flashback (Metacity)"
 msgstr "GNOME Flashback (Metacity)"
 
-#: data/xsessions/gnome-flashback-metacity.desktop.in.in:4
+#: data/xsessions/gnome-flashback-metacity.desktop.in.in:3
 msgid "This session logs you into GNOME Flashback with Metacity"
 msgstr "Essa sessão se inicia no GNOME Flashback com Metacity"
 
@@ -652,396 +553,12 @@ msgid_plural "Settings changes will revert in %d seconds!"
 msgstr[0] "Mudanças nas configurações serão revertidas em %d segundo!"
 msgstr[1] "Mudanças nas configurações serão revertidas em %d segundos!"
 
-#: gnome-flashback/gf-main.c:43
-msgid "Replace a currently running application"
-msgstr "Substitui um aplicativo atualmente em execução"
-
-#: gnome-flashback/gf-main.c:49
-msgid "Print version and exit"
-msgstr "Imprime a versão e sai"
-
-#: gnome-flashback/liba11y-keyboard/gf-a11y-keyboard.c:295
-msgid "Slow Keys Turned On"
-msgstr "Teclas lentas ligadas"
-
-#: gnome-flashback/liba11y-keyboard/gf-a11y-keyboard.c:296
-msgid "Slow Keys Turned Off"
-msgstr "Teclas lentas desligadas"
-
-#: gnome-flashback/liba11y-keyboard/gf-a11y-keyboard.c:298
-msgid ""
-"You just held down the Shift key for 8 seconds. This is the shortcut for the "
-"Slow Keys feature, which affects the way your keyboard works."
-msgstr ""
-"Você apenas segurou a tecla Shift por 8 segundos. Este é o atalho para o "
-"recurso de teclas lentas, que afeta a maneira como o teclado funciona."
-
-#: gnome-flashback/liba11y-keyboard/gf-a11y-keyboard.c:303
-#: gnome-flashback/liba11y-keyboard/gf-a11y-keyboard.c:390
-#: system-indicators/si-bluetooth.c:116
-msgid "Turn Off"
-msgstr "Desligar"
-
-#: gnome-flashback/liba11y-keyboard/gf-a11y-keyboard.c:303
-#: gnome-flashback/liba11y-keyboard/gf-a11y-keyboard.c:390
-#: system-indicators/si-bluetooth.c:130
-msgid "Turn On"
-msgstr "Ligar"
-
-#: gnome-flashback/liba11y-keyboard/gf-a11y-keyboard.c:305
-#: gnome-flashback/liba11y-keyboard/gf-a11y-keyboard.c:392
-msgid "Leave On"
-msgstr "Deixar ligado"
-
-#: gnome-flashback/liba11y-keyboard/gf-a11y-keyboard.c:305
-#: gnome-flashback/liba11y-keyboard/gf-a11y-keyboard.c:392
-msgid "Leave Off"
-msgstr "Deixar ligado"
-
-#: gnome-flashback/liba11y-keyboard/gf-a11y-keyboard.c:313
-#: gnome-flashback/liba11y-keyboard/gf-a11y-keyboard.c:400
-msgid "Universal Access"
-msgstr "Acessibilidade"
-
-#: gnome-flashback/liba11y-keyboard/gf-a11y-keyboard.c:379
-msgid "Sticky Keys Turned On"
-msgstr "Teclas de aderência ligadas"
-
-#: gnome-flashback/liba11y-keyboard/gf-a11y-keyboard.c:380
-msgid "Sticky Keys Turned Off"
-msgstr "Teclas de aderência desligadas"
-
-#: gnome-flashback/liba11y-keyboard/gf-a11y-keyboard.c:383
-msgid ""
-"You just pressed the Shift key 5 times in a row.  This is the shortcut for "
-"the Sticky Keys feature, which affects the way your keyboard works."
-msgstr ""
-"Você apenas pressionou a tecla Shift 5 vezes em sequência. Este é o atalho "
-"para o recurso de teclas de aderência, que afeta a maneira como o teclado "
-"funciona."
-
-#: gnome-flashback/liba11y-keyboard/gf-a11y-keyboard.c:385
-msgid ""
-"You just pressed two keys at once, or pressed the Shift key 5 times in a "
-"row. This turns off the Sticky Keys feature, which affects the way your "
-"keyboard works."
-msgstr ""
-"Você apenas pressionou duas teclas juntas ou pressionou a tecla Shift 5 "
-"vezes em sequência. Este é o atalho para o recurso de teclas de aderência, "
-"que afeta a maneira como o teclado funciona."
-
-#: gnome-flashback/libaudio-device-selection/gf-audio-device-selection-dialog.c:109
-msgid "Headphones"
-msgstr "Fones de ouvido"
-
-#: gnome-flashback/libaudio-device-selection/gf-audio-device-selection-dialog.c:112
-msgid "Headset"
-msgstr "Fone de ouvido com microfone"
-
-#: gnome-flashback/libaudio-device-selection/gf-audio-device-selection-dialog.c:115
-msgid "Microphone"
-msgstr "Microfone"
-
-#: gnome-flashback/libaudio-device-selection/gf-audio-device-selection-dialog.c:178
-#, c-format
-msgid "Failed to start Sound Preferences: %s"
-msgstr "Falha ao iniciar as preferências de som: %s"
-
-#: gnome-flashback/libaudio-device-selection/gf-audio-device-selection-dialog.c:248
-msgid "What kind of device did you plug in?"
-msgstr "Que tipo de dispositivo você conectou?"
-
-#: gnome-flashback/libaudio-device-selection/gf-audio-device-selection-dialog.c:262
-#: system-indicators/si-bluetooth.c:307 system-indicators/si-volume.c:446
-msgid "Sound Settings"
-msgstr "Configurações de som"
-
-#: gnome-flashback/libaudio-device-selection/gf-audio-device-selection-dialog.c:269
-#: gnome-flashback/libdesktop/gf-create-folder-dialog.c:104
-#: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.ui:111
-msgid "Cancel"
-msgstr "Cancelar"
-
-#: gnome-flashback/libaudio-device-selection/gf-audio-device-selection-dialog.c:285
-msgid "Unknown Audio Device"
-msgstr "Dispositivo de áudio desconhecido"
-
-#: gnome-flashback/libautomount-manager/gsd-automount-manager.c:175
-#, c-format
-msgid "Unable to mount %s"
-msgstr "Não foi possível montar %s"
-
-#: gnome-flashback/libautomount-manager/gsd-automount-manager.c:292
-#, c-format
-msgid "Unable to open a folder for %s"
-msgstr "Não foi possível abrir uma pasta para %s"
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:339
-msgid "Ask what to do"
-msgstr "Perguntar o que fazer"
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:345
-msgid "Do Nothing"
-msgstr "Não fazer nada"
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:351
-msgid "Open Folder"
-msgstr "Abrir pasta"
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:498
-#, c-format
-msgid "Unable to eject %p"
-msgstr "Não foi possível ejetar %p"
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:500
-#, c-format
-msgid "Unable to unmount %p"
-msgstr "Não foi possível desmontar %p"
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:709
-msgid "You have just inserted an Audio CD."
-msgstr "Você acabou de inserir um CD de áudio."
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:711
-msgid "You have just inserted an Audio DVD."
-msgstr "Você acabou de inserir um DVD de áudio."
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:713
-msgid "You have just inserted a Video DVD."
-msgstr "Você acabou de inserir um DVD de vídeo."
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:715
-msgid "You have just inserted a Video CD."
-msgstr "Você acabou de inserir um CD de vídeo."
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:717
-msgid "You have just inserted a Super Video CD."
-msgstr "Você acabou de inserir um super CD de vídeo (SVCD)."
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:719
-msgid "You have just inserted a blank CD."
-msgstr "Você acabou de inserir um CD em branco."
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:721
-msgid "You have just inserted a blank DVD."
-msgstr "Você acabou de inserir um DVD em branco."
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:723
-msgid "You have just inserted a blank Blu-Ray disc."
-msgstr "Você acabou de inserir um disco Blu-Ray em branco."
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:725
-msgid "You have just inserted a blank HD DVD."
-msgstr "Você acabou de inserir um HD DVD em branco."
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:727
-msgid "You have just inserted a Photo CD."
-msgstr "Você acabou de inserir um CD de fotos."
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:729
-msgid "You have just inserted a Picture CD."
-msgstr "Você acabou de inserir um CD de imagens."
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:731
-msgid "You have just inserted a medium with digital photos."
-msgstr "Você acabou de inserir uma mídia com fotos digitais."
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:733
-msgid "You have just inserted a digital audio player."
-msgstr "Você acabou de inserir um reprodutor de áudio digital."
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:735
-msgid ""
-"You have just inserted a medium with software intended to be automatically "
-"started."
-msgstr ""
-"Você acabou de inserir uma mídia com software que deseja se iniciar "
-"automaticamente."
-
-#. fallback to generic greeting
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:738
-msgid "You have just inserted a medium."
-msgstr "Você acabou de inserir uma mídia."
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:740
-msgid "Choose what application to launch."
-msgstr "Escolha qual o aplicativo a ser lançado."
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:749
-#, c-format
-msgid ""
-"Select how to open \"%s\" and whether to perform this action in the future "
-"for other media of type \"%s\"."
-msgstr ""
-"Selecione como abrir “%s” e se é para realizar esta mesma ação no futuro "
-"para outras mídias do tipo “%s”."
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:776
-msgid "_Always perform this action"
-msgstr "Sempre executar esta _ação"
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:786
-msgid "_OK"
-msgstr "_OK"
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:792
-msgid "_Eject"
-msgstr "_Ejetar"
-
-#: gnome-flashback/libautomount-manager/gsd-autorun.c:797
-msgid "_Unmount"
-msgstr "_Desmontar"
-
-#: gnome-flashback/libdesktop/gf-create-folder-dialog.c:102
-#: gnome-flashback/libdesktop/gf-icon-view.c:1320
-msgid "New Folder"
-msgstr "Nova pasta"
-
-#: gnome-flashback/libdesktop/gf-create-folder-dialog.c:112
-msgid "Create"
-msgstr "Criar"
-
-#: gnome-flashback/libdesktop/gf-create-folder-dialog.c:140
-#: gnome-flashback/libdesktop/gf-rename-popover.c:117
-msgid "Folder name"
-msgstr "Nome da pasta"
-
-#: gnome-flashback/libdesktop/gf-home-icon.c:45
-msgid "Home"
-msgstr "Pasta pessoal"
-
-#: gnome-flashback/libdesktop/gf-icon.c:508
-msgid "Open"
-msgstr "Abrir"
-
-#: gnome-flashback/libdesktop/gf-icon.c:544
-msgid "Move to Trash"
-msgstr "Mover para lixeira"
-
-#: gnome-flashback/libdesktop/gf-icon.c:564
-msgid "Rename..."
-msgstr "Renomear..."
-
-#: gnome-flashback/libdesktop/gf-icon.c:587
-msgid "Empty Trash"
-msgstr "Esvaziar lixeira"
-
-#: gnome-flashback/libdesktop/gf-icon.c:601
-msgid "Properties"
-msgstr "Propriedades"
-
-#: gnome-flashback/libdesktop/gf-icon-view.c:1096
-msgid "Auto arrange icons"
-msgstr "Organizar ícones automaticamente"
-
-#: gnome-flashback/libdesktop/gf-icon-view.c:1100
-msgid "Align icons to grid"
-msgstr "Alinhar ícones à grade"
-
-#: gnome-flashback/libdesktop/gf-icon-view.c:1104
-msgctxt "Free placement of icons"
-msgid "Free"
-msgstr "Livre"
-
-#: gnome-flashback/libdesktop/gf-icon-view.c:1224
-msgid "Name"
-msgstr "Nome"
-
-#: gnome-flashback/libdesktop/gf-icon-view.c:1228
-msgid "Date modified"
-msgstr "Data da modificação"
-
-#: gnome-flashback/libdesktop/gf-icon-view.c:1232
-msgid "Size"
-msgstr "Tamanho"
-
-#: gnome-flashback/libdesktop/gf-icon-view.c:1348
-msgid "Change Background"
-msgstr "Alterar plano de fundo"
-
-#: gnome-flashback/libdesktop/gf-icon-view.c:1356
-msgid "Display Settings"
-msgstr "Configurações da tela"
-
-#: gnome-flashback/libdesktop/gf-icon-view.c:1368
-msgid "Open Terminal"
-msgstr "Abrir terminal"
-
-#: gnome-flashback/libdesktop/gf-icon-view.c:3215
-msgid "Folder names cannot contain “/”."
-msgstr "Nomes de pastas não podem conter “/”."
-
-#: gnome-flashback/libdesktop/gf-icon-view.c:3217
-msgid "File names cannot contain “/”."
-msgstr "Nomes de arquivos não podem conter “/”."
-
-#: gnome-flashback/libdesktop/gf-icon-view.c:3224
-msgid "A folder cannot be called “.”."
-msgstr "Uma pasta não pode ser chamada “.”."
-
-#: gnome-flashback/libdesktop/gf-icon-view.c:3226
-msgid "A file cannot be called “.”."
-msgstr "Um arquivo não pode ser chamado “.”."
-
-#: gnome-flashback/libdesktop/gf-icon-view.c:3233
-msgid "A folder cannot be called “..”."
-msgstr "Uma pasta não pode ser chamada “..”."
-
-#: gnome-flashback/libdesktop/gf-icon-view.c:3235
-msgid "A file cannot be called “..”."
-msgstr "Um arquivo não pode ser chamado “..”."
-
-#: gnome-flashback/libdesktop/gf-icon-view.c:3251
-msgid "A folder with that name already exists."
-msgstr "Uma pasta com esse nome já existe."
-
-#: gnome-flashback/libdesktop/gf-icon-view.c:3253
-msgid "A file with that name already exists."
-msgstr "Um arquivo com esse nome já existe."
-
-#: gnome-flashback/libdesktop/gf-icon-view.c:3264
-msgid "Folders with “.” at the beginning of their name are hidden."
-msgstr "Pastas com “.” no início do nome são ocultas."
-
-#: gnome-flashback/libdesktop/gf-icon-view.c:3266
-msgid "Files with “.” at the beginning of their name are hidden."
-msgstr "Arquivos com “.” no início do nome são ocultos"
-
-#: gnome-flashback/libdesktop/gf-rename-popover.c:117
-msgid "File name"
-msgstr "Nome de arquivo"
-
-#: gnome-flashback/libdesktop/gf-rename-popover.c:254
-msgid "Rename"
-msgstr "Renomear"
-
-#: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:514
-#: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:750
-msgid "Log Out"
-msgstr "Encerrar sessão"
-
-#: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:518
-msgid "Click Log Out to quit these applications and log out of the system."
-msgstr ""
-"Clique em “Encerrar sessão” para sair desses aplicativos e encerrar a sessão "
-"do sistema."
-
 #: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:526
 #, c-format
 msgid "%s will be logged out automatically in %d second."
 msgid_plural "%s will be logged out automatically in %d seconds."
 msgstr[0] "%s terá sua sessão encerrada em %d segundo."
 msgstr[1] "%s terá sua sessão encerrada em %d segundos."
-
-#: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:537
-#: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:754
-msgid "Power Off"
-msgstr "Desligar"
-
-#: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:540
-msgid "Click Power Off to quit these applications and power off the system."
-msgstr ""
-"Clique em “Desligar” para sair desses aplicativos e desligar o sistema."
 
 #: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:542
 #, c-format
@@ -1050,27 +567,12 @@ msgid_plural "The system will power off automatically in %d seconds."
 msgstr[0] "O sistema será desligado automaticamente em %d segundo."
 msgstr[1] "O sistema será desligado automaticamente em %d segundos."
 
-#: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:549
-#: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:758
-msgid "Restart"
-msgstr "Reiniciar"
-
-#: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:552
-msgid "Click Restart to quit these applications and restart the system."
-msgstr ""
-"Clique em “Reiniciar” para sair desses aplicativos e reiniciar o sistema."
-
 #: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:554
 #, c-format
 msgid "The system will restart automatically in %d second."
 msgid_plural "The system will restart automatically in %d seconds."
 msgstr[0] "O sistema será reiniciado automaticamente em %d segundo."
 msgstr[1] "O sistema será reiniciado automaticamente em %d segundos."
-
-#: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:561
-#: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:762
-msgid "Hibernate"
-msgstr "Hibernar"
 
 #: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:562
 #, c-format
@@ -1079,22 +581,12 @@ msgid_plural "The system will hibernate automatically in %d seconds."
 msgstr[0] "O sistema será reiniciado automaticamente em %d segundo."
 msgstr[1] "O sistema será reiniciado automaticamente em %d segundos."
 
-#: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:569
-#: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:766
-msgid "Suspend"
-msgstr "Suspender"
-
 #: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:570
 #, c-format
 msgid "The system will suspend automatically in %d second."
 msgid_plural "The system will suspend automatically in %d seconds."
 msgstr[0] "O sistema será desligado automaticamente em %d segundo."
 msgstr[1] "O sistema será desligado automaticamente em %d segundos."
-
-#: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:577
-#: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:770
-msgid "Hybrid Sleep"
-msgstr "Dormir"
 
 #: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.c:578
 #, c-format
@@ -1115,88 +607,17 @@ msgstr ""
 "Esperando esses aplicativos serem finalizados. Interrompê-los pode levar à "
 "perda de dados."
 
+#: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.ui:111
+msgid "Cancel"
+msgstr "Cancelar"
+
 #: gnome-flashback/libend-session-dialog/gf-inhibit-dialog.ui:125
 msgid "Lock Screen"
 msgstr "Bloquear tela"
 
-#: gnome-flashback/libnotifications/gf-bubble.c:549
-#: gnome-flashback/libnotifications/gf-bubble.c:553
-#: gnome-flashback/libnotifications/nd-notification-box.c:320
-#: gnome-flashback/libnotifications/nd-notification-box.c:322
-msgid "Closes the notification."
-msgstr "Fecha a notificação."
-
-#: gnome-flashback/libnotifications/gf-bubble.c:573
-#: gnome-flashback/libnotifications/gf-bubble.c:604
-#: gnome-flashback/libnotifications/nd-notification-box.c:338
-msgid "Notification summary text."
-msgstr "Texto do resumo da notificação."
-
-#: gnome-flashback/libnotifications/gf-bubble.c:623
-msgid "Notification"
-msgstr "Notificação"
-
-#: gnome-flashback/libnotifications/nd-daemon.c:98
-msgid "Invalid notification identifier"
-msgstr "Identificador da notificação inválido"
-
-#: gnome-flashback/libnotifications/nd-notification-box.c:358
-msgid "Notification body text."
-msgstr "Texto do corpo da notificação."
-
-#: gnome-flashback/libnotifications/nd-queue.c:428
-msgid "Clear all notifications"
-msgstr "Limpar todas as notificações"
-
-#: gnome-flashback/libnotifications/nd-queue.c:846
-msgid "Notifications"
-msgstr "Notificações"
-
-#: gnome-flashback/libscreensaver/gf-auth.c:432
-msgid "Your account was given a time limit that has now passed."
-msgstr "Sua conta recebeu um limite de tempo que já passou."
-
-#: gnome-flashback/libscreensaver/gf-auth.c:436
-msgid "Sorry, that didn’t work. Please try again."
-msgstr "Desculpe, isso não funcionou. Por favor, tente novamente."
-
-#: gnome-flashback/libscreensaver/gf-unlock-dialog.c:177
-msgid "Failed to switch to greeter!"
-msgstr "Falha ao alternar para a saudação!"
-
-#: gnome-flashback/libscreensaver/gf-unlock-dialog.c:251
-msgid "Time has expired."
-msgstr "Tempo expirado."
-
-#: gnome-flashback/libscreensaver/gf-unlock-dialog.c:467
-msgid "Checking…"
-msgstr "Verificando…"
-
-#: gnome-flashback/libscreensaver/gf-unlock-dialog.c:492
-msgid "S_witch User…"
-msgstr "Alternar usuário…"
-
-#: gnome-flashback/libscreensaver/gf-unlock-dialog.c:501
-msgid "_Unlock"
-msgstr "_Desbloquear"
-
-#: gnome-flashback/libscreensaver/gf-unlock-dialog.c:712
-msgid "You have the Caps Lock key on."
-msgstr "Você está com a tecla Caps Lock ativada."
-
-#: gnome-flashback/libscreenshot/gf-screenshot.c:279
-msgid "Screenshot taken"
-msgstr "Captura de tela obtida"
-
-#. translators:
-#. * The device has been disabled
-#: gvc/gvc/gvc-mixer-control.c:1908
-msgid "Disabled"
-msgstr "Desabilitado"
-
 #. translators:
 #. * The number of sound outputs on a particular device
-#: gvc/gvc/gvc-mixer-control.c:1915
+#: gvc/gvc/gvc-mixer-control.c:1917
 #, c-format
 msgid "%u Output"
 msgid_plural "%u Outputs"
@@ -1205,40 +626,12 @@ msgstr[1] "%u saídas"
 
 #. translators:
 #. * The number of sound inputs on a particular device
-#: gvc/gvc/gvc-mixer-control.c:1925
+#: gvc/gvc/gvc-mixer-control.c:1927
 #, c-format
 msgid "%u Input"
 msgid_plural "%u Inputs"
 msgstr[0] "%u entrada"
 msgstr[1] "%u entradas"
-
-#: gvc/gvc/gvc-mixer-control.c:2882
-msgid "System Sounds"
-msgstr "Sons do sistema"
-
-#: system-indicators/si-bluetooth.c:122
-msgid "Send Files"
-msgstr "Enviar arquivos"
-
-#: system-indicators/si-bluetooth.c:260
-msgid "Disconnect"
-msgstr "Desconectar"
-
-#: system-indicators/si-bluetooth.c:273
-msgid "Connect"
-msgstr "Conectar"
-
-#: system-indicators/si-bluetooth.c:288
-msgid "Keyboard Settings"
-msgstr "Configurações de teclado"
-
-#: system-indicators/si-bluetooth.c:296
-msgid "Mouse & Touchpad Settings"
-msgstr "Configurações de mouse & touchpad"
-
-#: system-indicators/si-bluetooth.c:344
-msgid "Bluetooth Settings"
-msgstr "Configurações de Bluetooth"
 
 #: system-indicators/si-bluetooth.c:438
 #, c-format
@@ -1247,95 +640,556 @@ msgid_plural "%d Connected Devices"
 msgstr[0] "%d dispositivo conectado"
 msgstr[1] "%d dispositivos conectados"
 
-#: system-indicators/si-bluetooth.c:445
-msgid "Not Connected"
-msgstr "Não conectado"
+#~ msgid "Built-in display"
+#~ msgstr "Tela embutida"
 
-#: system-indicators/si-desktop-menu-item.c:80
+#~ msgid "Unknown"
+#~ msgstr "Desconhecido"
+
+#~ msgid "Unknown Display"
+#~ msgstr "Tela desconhecida"
+
 #, c-format
-msgid "Desktop file “%s” is missing!"
-msgstr "Arquivo desktop “%s” faltando!"
+#~ msgctxt ""
+#~ "This is a monitor vendor name, followed by a size in inches, like 'Dell "
+#~ "15\"'"
+#~ msgid "%s %s"
+#~ msgstr "%s %s"
 
-#: system-indicators/si-desktop-menu-item.c:95
 #, c-format
-msgid "Failed to start “%s”: %s"
-msgstr "Falha ao iniciar “%s”: %s"
+#~ msgctxt ""
+#~ "This is a monitor vendor name followed by product/model name where size "
+#~ "in inches could not be calculated, e.g. Dell U2414H"
+#~ msgid "%s %s"
+#~ msgstr "%s %s"
 
-#: system-indicators/si-input-sources.c:859
-msgid "Show Keyboard Layout"
-msgstr "Mostrar disposição do teclado"
+#, no-c-format
+#~ msgid "Screencast from %d %t.webm"
+#~ msgstr "Gravação de tela de %d %t.webm"
 
-#: system-indicators/si-input-sources.c:890
-msgid "Region & Language Settings"
-msgstr "Configurações regionais e de idioma"
-
-#: system-indicators/si-module.c:33
-msgid "System Indicators"
-msgstr "Indicadores do sistema"
-
-#: system-indicators/si-module.c:34
-msgid "This applet contains system indicators"
-msgstr "Esse miniaplicativo contém indicadores do sistema"
-
-#: system-indicators/si-power.c:63
-msgid "UPS"
-msgstr "UPS"
-
-#: system-indicators/si-power.c:65
-msgid "Battery"
-msgstr "Bateria"
-
-#: system-indicators/si-power.c:81
-msgid "Fully Charged"
-msgstr "Completamente carregado"
-
-#: system-indicators/si-power.c:83
-msgid "Empty"
-msgstr "Vazio"
-
-#: system-indicators/si-power.c:89
-msgid "Not Charging"
-msgstr "Não carregando"
-
-#: system-indicators/si-power.c:91 system-indicators/si-power.c:96
-msgid "Estimating..."
-msgstr "Estimando…"
-
-#. Translators: this is <hours>:<minutes> Remaining (<percentage>)
-#: system-indicators/si-power.c:105
 #, c-format
-msgid "%.0f:%02.0f Remaining (%.0f%%)"
-msgstr "%.0f:%02.0f restante (%.0f%%)"
+#~ msgid "Screenshot from %s"
+#~ msgstr "Capturas de tela de %s"
 
-#. Translators: this is <hours>:<minutes> Until Full (<percentage>)
-#: system-indicators/si-power.c:112
 #, c-format
-msgid "%.0f:%02.0f Until Full (%.0f%%)"
-msgstr "%.0f:%02.0f até completar (%.0f%%)"
+#~ msgid "_Password for %s:"
+#~ msgstr "_Senha para %s:"
 
-#: system-indicators/si-power.c:146
-msgid "Power Settings"
-msgstr "Configurações de energia"
+#~ msgid "Your authentication attempt was unsuccessful. Please try again."
+#~ msgstr "Sua tentativa de autenticação falhou. Por favor, tente novamente."
 
-#: system-indicators/si-volume.c:245
-msgid "Volume changed"
-msgstr "Volume alterado"
+#~ msgid "Authentication dialog was dismissed by the user"
+#~ msgstr "Diálogo de autenticação foi fechado pelo usuário"
 
-#: system-indicators/si-volume.c:266
-msgid "Mute"
-msgstr "Sem som"
+#~ msgid ""
+#~ "An application is attempting to perform an action that requires "
+#~ "privileges. Authentication as one of the users below is required to "
+#~ "perform this action."
+#~ msgstr ""
+#~ "Um aplicativo está tentando realizar uma ação que requer privilégios. É "
+#~ "necessário se autenticar como um dos usuários abaixo para realizar esta "
+#~ "ação."
 
-#: system-indicators/si-volume.c:523
-msgid "Input"
-msgstr "Entrada"
+#~ msgid ""
+#~ "An application is attempting to perform an action that requires "
+#~ "privileges. Authentication as the super user is required to perform this "
+#~ "action."
+#~ msgstr ""
+#~ "Um aplicativo está tentando realizar uma ação que requer privilégios. É "
+#~ "necessário se autenticar como super usuário para realizar esta ação."
 
-#: system-indicators/si-volume.c:523
-msgid "Output"
-msgstr "Saída"
+#~ msgid "Select user..."
+#~ msgstr "Selecione usuário…"
 
-#: system-indicators/si-volume.c:534
-msgid "Muted"
-msgstr "Mudo"
+#, c-format
+#~ msgid "%s (%s)"
+#~ msgstr "%s (%s)"
+
+#~ msgid "Action:"
+#~ msgstr "Ação:"
+
+#, c-format
+#~ msgid "Click to edit %s"
+#~ msgstr "Clique para editar %s"
+
+#~ msgid "Vendor:"
+#~ msgstr "Fornecedor:"
+
+#, c-format
+#~ msgid "Click to open %s"
+#~ msgstr "Clique para abrir %s"
+
+#~ msgid "Clipboard (GNOME Flashback)"
+#~ msgstr "Área de transferência (GNOME Flashback)"
+
+#~ msgid "Idle Monitor (GNOME Flashback)"
+#~ msgstr "Monitor ocioso (GNOME Flashback)"
+
+#~ msgid "MediaKeys (GNOME Flashback)"
+#~ msgstr "Atalhos de mídia (GNOME Flashback)"
+
+#~ msgid "Polkit (GNOME Flashback)"
+#~ msgstr "Polkit (GNOME Flashback)"
+
+#~ msgid "Clipboard"
+#~ msgstr "Área de transferência"
+
+#~ msgid "Idle monitor"
+#~ msgstr "Monitor ocioso"
+
+#~ msgid ""
+#~ "If set to true, then GNOME Flashback application will be used for user "
+#~ "activity monitoring."
+#~ msgstr ""
+#~ "Se ligado, o aplicativo GNOME Flashback será usado para o monitoramento "
+#~ "das atividades do usuário."
+
+#~ msgid "Authentication agent for polkit"
+#~ msgstr "Agente de autenticação para polkit"
+
+#~ msgid ""
+#~ "This is the same authentication agent that was provided by PolicyKit-"
+#~ "gnome."
+#~ msgstr ""
+#~ "Este é o mesmo agente de autenticação que era fornecido pelo PolicyKit-"
+#~ "gnome."
+
+#~ msgid "Replace a currently running application"
+#~ msgstr "Substitui um aplicativo atualmente em execução"
+
+#~ msgid "Print version and exit"
+#~ msgstr "Imprime a versão e sai"
+
+#~ msgid "Slow Keys Turned On"
+#~ msgstr "Teclas lentas ligadas"
+
+#~ msgid "Slow Keys Turned Off"
+#~ msgstr "Teclas lentas desligadas"
+
+#~ msgid ""
+#~ "You just held down the Shift key for 8 seconds. This is the shortcut for "
+#~ "the Slow Keys feature, which affects the way your keyboard works."
+#~ msgstr ""
+#~ "Você apenas segurou a tecla Shift por 8 segundos. Este é o atalho para o "
+#~ "recurso de teclas lentas, que afeta a maneira como o teclado funciona."
+
+#~ msgid "Turn Off"
+#~ msgstr "Desligar"
+
+#~ msgid "Turn On"
+#~ msgstr "Ligar"
+
+#~ msgid "Leave On"
+#~ msgstr "Deixar ligado"
+
+#~ msgid "Leave Off"
+#~ msgstr "Deixar ligado"
+
+#~ msgid "Universal Access"
+#~ msgstr "Acessibilidade"
+
+#~ msgid "Sticky Keys Turned On"
+#~ msgstr "Teclas de aderência ligadas"
+
+#~ msgid "Sticky Keys Turned Off"
+#~ msgstr "Teclas de aderência desligadas"
+
+#~ msgid ""
+#~ "You just pressed the Shift key 5 times in a row.  This is the shortcut "
+#~ "for the Sticky Keys feature, which affects the way your keyboard works."
+#~ msgstr ""
+#~ "Você apenas pressionou a tecla Shift 5 vezes em sequência. Este é o "
+#~ "atalho para o recurso de teclas de aderência, que afeta a maneira como o "
+#~ "teclado funciona."
+
+#~ msgid ""
+#~ "You just pressed two keys at once, or pressed the Shift key 5 times in a "
+#~ "row. This turns off the Sticky Keys feature, which affects the way your "
+#~ "keyboard works."
+#~ msgstr ""
+#~ "Você apenas pressionou duas teclas juntas ou pressionou a tecla Shift 5 "
+#~ "vezes em sequência. Este é o atalho para o recurso de teclas de "
+#~ "aderência, que afeta a maneira como o teclado funciona."
+
+#~ msgid "Headphones"
+#~ msgstr "Fones de ouvido"
+
+#~ msgid "Headset"
+#~ msgstr "Fone de ouvido com microfone"
+
+#~ msgid "Microphone"
+#~ msgstr "Microfone"
+
+#, c-format
+#~ msgid "Failed to start Sound Preferences: %s"
+#~ msgstr "Falha ao iniciar as preferências de som: %s"
+
+#~ msgid "What kind of device did you plug in?"
+#~ msgstr "Que tipo de dispositivo você conectou?"
+
+#~ msgid "Sound Settings"
+#~ msgstr "Configurações de som"
+
+#~ msgid "Unknown Audio Device"
+#~ msgstr "Dispositivo de áudio desconhecido"
+
+#, c-format
+#~ msgid "Unable to mount %s"
+#~ msgstr "Não foi possível montar %s"
+
+#, c-format
+#~ msgid "Unable to open a folder for %s"
+#~ msgstr "Não foi possível abrir uma pasta para %s"
+
+#~ msgid "Ask what to do"
+#~ msgstr "Perguntar o que fazer"
+
+#~ msgid "Do Nothing"
+#~ msgstr "Não fazer nada"
+
+#~ msgid "Open Folder"
+#~ msgstr "Abrir pasta"
+
+#, c-format
+#~ msgid "Unable to eject %p"
+#~ msgstr "Não foi possível ejetar %p"
+
+#, c-format
+#~ msgid "Unable to unmount %p"
+#~ msgstr "Não foi possível desmontar %p"
+
+#~ msgid "You have just inserted an Audio CD."
+#~ msgstr "Você acabou de inserir um CD de áudio."
+
+#~ msgid "You have just inserted an Audio DVD."
+#~ msgstr "Você acabou de inserir um DVD de áudio."
+
+#~ msgid "You have just inserted a Video DVD."
+#~ msgstr "Você acabou de inserir um DVD de vídeo."
+
+#~ msgid "You have just inserted a Video CD."
+#~ msgstr "Você acabou de inserir um CD de vídeo."
+
+#~ msgid "You have just inserted a Super Video CD."
+#~ msgstr "Você acabou de inserir um super CD de vídeo (SVCD)."
+
+#~ msgid "You have just inserted a blank CD."
+#~ msgstr "Você acabou de inserir um CD em branco."
+
+#~ msgid "You have just inserted a blank DVD."
+#~ msgstr "Você acabou de inserir um DVD em branco."
+
+#~ msgid "You have just inserted a blank Blu-Ray disc."
+#~ msgstr "Você acabou de inserir um disco Blu-Ray em branco."
+
+#~ msgid "You have just inserted a blank HD DVD."
+#~ msgstr "Você acabou de inserir um HD DVD em branco."
+
+#~ msgid "You have just inserted a Photo CD."
+#~ msgstr "Você acabou de inserir um CD de fotos."
+
+#~ msgid "You have just inserted a Picture CD."
+#~ msgstr "Você acabou de inserir um CD de imagens."
+
+#~ msgid "You have just inserted a medium with digital photos."
+#~ msgstr "Você acabou de inserir uma mídia com fotos digitais."
+
+#~ msgid "You have just inserted a digital audio player."
+#~ msgstr "Você acabou de inserir um reprodutor de áudio digital."
+
+#~ msgid ""
+#~ "You have just inserted a medium with software intended to be "
+#~ "automatically started."
+#~ msgstr ""
+#~ "Você acabou de inserir uma mídia com software que deseja se iniciar "
+#~ "automaticamente."
+
+#~ msgid "You have just inserted a medium."
+#~ msgstr "Você acabou de inserir uma mídia."
+
+#~ msgid "Choose what application to launch."
+#~ msgstr "Escolha qual o aplicativo a ser lançado."
+
+#, c-format
+#~ msgid ""
+#~ "Select how to open \"%s\" and whether to perform this action in the "
+#~ "future for other media of type \"%s\"."
+#~ msgstr ""
+#~ "Selecione como abrir “%s” e se é para realizar esta mesma ação no futuro "
+#~ "para outras mídias do tipo “%s”."
+
+#~ msgid "_Always perform this action"
+#~ msgstr "Sempre executar esta _ação"
+
+#~ msgid "_OK"
+#~ msgstr "_OK"
+
+#~ msgid "_Eject"
+#~ msgstr "_Ejetar"
+
+#~ msgid "_Unmount"
+#~ msgstr "_Desmontar"
+
+#~ msgid "New Folder"
+#~ msgstr "Nova pasta"
+
+#~ msgid "Create"
+#~ msgstr "Criar"
+
+#~ msgid "Folder name"
+#~ msgstr "Nome da pasta"
+
+#~ msgid "Home"
+#~ msgstr "Pasta pessoal"
+
+#~ msgid "Open"
+#~ msgstr "Abrir"
+
+#~ msgid "Move to Trash"
+#~ msgstr "Mover para lixeira"
+
+#~ msgid "Rename..."
+#~ msgstr "Renomear..."
+
+#~ msgid "Empty Trash"
+#~ msgstr "Esvaziar lixeira"
+
+#~ msgid "Properties"
+#~ msgstr "Propriedades"
+
+#~ msgid "Auto arrange icons"
+#~ msgstr "Organizar ícones automaticamente"
+
+#~ msgid "Align icons to grid"
+#~ msgstr "Alinhar ícones à grade"
+
+#~ msgctxt "Free placement of icons"
+#~ msgid "Free"
+#~ msgstr "Livre"
+
+#~ msgid "Name"
+#~ msgstr "Nome"
+
+#~ msgid "Date modified"
+#~ msgstr "Data da modificação"
+
+#~ msgid "Size"
+#~ msgstr "Tamanho"
+
+#~ msgid "Change Background"
+#~ msgstr "Alterar plano de fundo"
+
+#~ msgid "Display Settings"
+#~ msgstr "Configurações da tela"
+
+#~ msgid "Open Terminal"
+#~ msgstr "Abrir terminal"
+
+#~ msgid "Folder names cannot contain “/”."
+#~ msgstr "Nomes de pastas não podem conter “/”."
+
+#~ msgid "File names cannot contain “/”."
+#~ msgstr "Nomes de arquivos não podem conter “/”."
+
+#~ msgid "A folder cannot be called “.”."
+#~ msgstr "Uma pasta não pode ser chamada “.”."
+
+#~ msgid "A file cannot be called “.”."
+#~ msgstr "Um arquivo não pode ser chamado “.”."
+
+#~ msgid "A folder cannot be called “..”."
+#~ msgstr "Uma pasta não pode ser chamada “..”."
+
+#~ msgid "A file cannot be called “..”."
+#~ msgstr "Um arquivo não pode ser chamado “..”."
+
+#~ msgid "A folder with that name already exists."
+#~ msgstr "Uma pasta com esse nome já existe."
+
+#~ msgid "A file with that name already exists."
+#~ msgstr "Um arquivo com esse nome já existe."
+
+#~ msgid "Folders with “.” at the beginning of their name are hidden."
+#~ msgstr "Pastas com “.” no início do nome são ocultas."
+
+#~ msgid "Files with “.” at the beginning of their name are hidden."
+#~ msgstr "Arquivos com “.” no início do nome são ocultos"
+
+#~ msgid "File name"
+#~ msgstr "Nome de arquivo"
+
+#~ msgid "Rename"
+#~ msgstr "Renomear"
+
+#~ msgid "Log Out"
+#~ msgstr "Encerrar sessão"
+
+#~ msgid "Click Log Out to quit these applications and log out of the system."
+#~ msgstr ""
+#~ "Clique em “Encerrar sessão” para sair desses aplicativos e encerrar a "
+#~ "sessão do sistema."
+
+#~ msgid "Power Off"
+#~ msgstr "Desligar"
+
+#~ msgid "Click Power Off to quit these applications and power off the system."
+#~ msgstr ""
+#~ "Clique em “Desligar” para sair desses aplicativos e desligar o sistema."
+
+#~ msgid "Restart"
+#~ msgstr "Reiniciar"
+
+#~ msgid "Click Restart to quit these applications and restart the system."
+#~ msgstr ""
+#~ "Clique em “Reiniciar” para sair desses aplicativos e reiniciar o sistema."
+
+#~ msgid "Hibernate"
+#~ msgstr "Hibernar"
+
+#~ msgid "Suspend"
+#~ msgstr "Suspender"
+
+#~ msgid "Hybrid Sleep"
+#~ msgstr "Dormir"
+
+#~ msgid "Closes the notification."
+#~ msgstr "Fecha a notificação."
+
+#~ msgid "Notification summary text."
+#~ msgstr "Texto do resumo da notificação."
+
+#~ msgid "Notification"
+#~ msgstr "Notificação"
+
+#~ msgid "Invalid notification identifier"
+#~ msgstr "Identificador da notificação inválido"
+
+#~ msgid "Notification body text."
+#~ msgstr "Texto do corpo da notificação."
+
+#~ msgid "Clear all notifications"
+#~ msgstr "Limpar todas as notificações"
+
+#~ msgid "Notifications"
+#~ msgstr "Notificações"
+
+#~ msgid "Your account was given a time limit that has now passed."
+#~ msgstr "Sua conta recebeu um limite de tempo que já passou."
+
+#~ msgid "Sorry, that didn’t work. Please try again."
+#~ msgstr "Desculpe, isso não funcionou. Por favor, tente novamente."
+
+#~ msgid "Failed to switch to greeter!"
+#~ msgstr "Falha ao alternar para a saudação!"
+
+#~ msgid "Time has expired."
+#~ msgstr "Tempo expirado."
+
+#~ msgid "Checking…"
+#~ msgstr "Verificando…"
+
+#~ msgid "S_witch User…"
+#~ msgstr "Alternar usuário…"
+
+#~ msgid "_Unlock"
+#~ msgstr "_Desbloquear"
+
+#~ msgid "You have the Caps Lock key on."
+#~ msgstr "Você está com a tecla Caps Lock ativada."
+
+#~ msgid "Screenshot taken"
+#~ msgstr "Captura de tela obtida"
+
+#~ msgid "Disabled"
+#~ msgstr "Desabilitado"
+
+#~ msgid "System Sounds"
+#~ msgstr "Sons do sistema"
+
+#~ msgid "Send Files"
+#~ msgstr "Enviar arquivos"
+
+#~ msgid "Disconnect"
+#~ msgstr "Desconectar"
+
+#~ msgid "Connect"
+#~ msgstr "Conectar"
+
+#~ msgid "Keyboard Settings"
+#~ msgstr "Configurações de teclado"
+
+#~ msgid "Mouse & Touchpad Settings"
+#~ msgstr "Configurações de mouse & touchpad"
+
+#~ msgid "Bluetooth Settings"
+#~ msgstr "Configurações de Bluetooth"
+
+#~ msgid "Not Connected"
+#~ msgstr "Não conectado"
+
+#, c-format
+#~ msgid "Desktop file “%s” is missing!"
+#~ msgstr "Arquivo desktop “%s” faltando!"
+
+#, c-format
+#~ msgid "Failed to start “%s”: %s"
+#~ msgstr "Falha ao iniciar “%s”: %s"
+
+#~ msgid "Show Keyboard Layout"
+#~ msgstr "Mostrar disposição do teclado"
+
+#~ msgid "Region & Language Settings"
+#~ msgstr "Configurações regionais e de idioma"
+
+#~ msgid "System Indicators"
+#~ msgstr "Indicadores do sistema"
+
+#~ msgid "This applet contains system indicators"
+#~ msgstr "Esse miniaplicativo contém indicadores do sistema"
+
+#~ msgid "UPS"
+#~ msgstr "UPS"
+
+#~ msgid "Battery"
+#~ msgstr "Bateria"
+
+#~ msgid "Fully Charged"
+#~ msgstr "Completamente carregado"
+
+#~ msgid "Empty"
+#~ msgstr "Vazio"
+
+#~ msgid "Not Charging"
+#~ msgstr "Não carregando"
+
+#~ msgid "Estimating..."
+#~ msgstr "Estimando…"
+
+#, c-format
+#~ msgid "%.0f:%02.0f Remaining (%.0f%%)"
+#~ msgstr "%.0f:%02.0f restante (%.0f%%)"
+
+#, c-format
+#~ msgid "%.0f:%02.0f Until Full (%.0f%%)"
+#~ msgstr "%.0f:%02.0f até completar (%.0f%%)"
+
+#~ msgid "Power Settings"
+#~ msgstr "Configurações de energia"
+
+#~ msgid "Volume changed"
+#~ msgstr "Volume alterado"
+
+#~ msgid "Mute"
+#~ msgstr "Sem som"
+
+#~ msgid "Input"
+#~ msgstr "Entrada"
+
+#~ msgid "Output"
+#~ msgstr "Saída"
+
+#~ msgid "Muted"
+#~ msgstr "Mudo"
 
 #~ msgid "nm-device-wireless"
 #~ msgstr "nm-device-wireless"
