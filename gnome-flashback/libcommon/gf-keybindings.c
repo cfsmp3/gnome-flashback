@@ -49,6 +49,8 @@ struct _GfKeybindings
   guint       hyper_mask;
 
   guint       ignored_mask;
+
+  guint       retry_grabs_id;
 };
 
 typedef struct
@@ -64,6 +66,8 @@ typedef struct
   guint             mask;
 
   guint             action;
+
+  gboolean          grab_failed;
 } Keybinding;
 
 enum
@@ -165,6 +169,8 @@ change_keygrab (GfKeybindings *keybindings,
   mask = keybinding->mask;
   display = gdk_display_get_default ();
 
+  keybinding->grab_failed = FALSE;
+
   if (keycode == 0)
     return;
 
@@ -193,6 +199,12 @@ change_keygrab (GfKeybindings *keybindings,
       if (error_code != 0)
         {
           g_debug ("Failed to grab/ ungrab key. Error code - %d", error_code);
+
+          /* Another client holds this key combination. Remember it, so
+           * that we can try again when the key might have been released.
+           */
+          if (grab && error_code == BadAccess)
+            keybinding->grab_failed = TRUE;
         }
 
       ++ignored_mask;
@@ -641,6 +653,52 @@ regrab_keybindings (GfKeybindings *keybindings)
     }
 }
 
+static void
+retry_failed_grabs (GfKeybindings *keybindings,
+                    GHashTable    *table)
+{
+  GHashTableIter iter;
+  gpointer value;
+
+  g_hash_table_iter_init (&iter, table);
+  while (g_hash_table_iter_next (&iter, NULL, &value))
+    {
+      Keybinding *keybinding;
+
+      keybinding = (Keybinding *) value;
+
+      if (keybinding->grab_failed)
+        change_keygrab (keybindings, TRUE, keybinding);
+    }
+}
+
+static gboolean
+retry_failed_grabs_cb (gpointer user_data)
+{
+  GfKeybindings *keybindings;
+
+  keybindings = GF_KEYBINDINGS (user_data);
+  keybindings->retry_grabs_id = 0;
+
+  retry_failed_grabs (keybindings, keybindings->iso_group_keybindings);
+  retry_failed_grabs (keybindings, keybindings->keybindings);
+
+  return G_SOURCE_REMOVE;
+}
+
+static void
+retry_failed_grabs_idle (GfKeybindings *keybindings)
+{
+  if (keybindings->retry_grabs_id != 0)
+    return;
+
+  keybindings->retry_grabs_id = g_idle_add (retry_failed_grabs_cb,
+                                            keybindings);
+
+  g_source_set_name_by_id (keybindings->retry_grabs_id,
+                           "[gnome-flashback] retry_failed_grabs_cb");
+}
+
 static gboolean
 process_iso_group (GfKeybindings *keybindings,
                    XEvent        *event)
@@ -757,6 +815,15 @@ filter_func (GdkXEvent *xevent,
         }
     }
 
+  /* Window managers usually update root window properties after they
+   * have changed their own key grabs (for example, when reloading their
+   * configuration). Use this as a hint that a key combination we failed
+   * to grab might be free now. A grab that fails again stays pending.
+   */
+  if (ev->type == PropertyNotify &&
+      ev->xproperty.window == keybindings->xwindow)
+    retry_failed_grabs_idle (keybindings);
+
   if (ev->type != KeyPress && ev->type != KeyRelease)
     return GDK_FILTER_CONTINUE;
 
@@ -810,6 +877,12 @@ gf_keybindings_finalize (GObject *object)
 
   gdk_window_remove_filter (NULL, filter_func, keybindings);
 
+  if (keybindings->retry_grabs_id != 0)
+    {
+      g_source_remove (keybindings->retry_grabs_id);
+      keybindings->retry_grabs_id = 0;
+    }
+
   g_free (keybindings->iso_group);
 
   G_OBJECT_CLASS (gf_keybindings_parent_class)->finalize (object);
@@ -857,6 +930,9 @@ static void
 gf_keybindings_init (GfKeybindings *keybindings)
 {
   GdkDisplay *display;
+  GdkScreen *screen;
+  GdkWindow *root;
+  GdkEventMask events;
   gint xkb_opcode;
   gint xkb_major;
   gint xkb_minor;
@@ -889,6 +965,12 @@ gf_keybindings_init (GfKeybindings *keybindings)
                        XkbNewKeyboardNotifyMask | XkbMapNotifyMask,
                        XkbNewKeyboardNotifyMask | XkbMapNotifyMask);
     }
+
+  screen = gdk_display_get_default_screen (display);
+  root = gdk_screen_get_root_window (screen);
+  events = gdk_window_get_events (root);
+
+  gdk_window_set_events (root, events | GDK_PROPERTY_CHANGE_MASK);
 
   reload_modmap (keybindings);
 
