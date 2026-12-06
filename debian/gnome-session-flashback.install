@@ -1,0 +1,14 @@
+etc/compizconfig/
+etc/xdg/autostart/
+usr/lib/systemd/user/gnome-session-x11@gnome-flashback-compiz.target
+usr/lib/systemd/user/gnome-session-x11@gnome-flashback-metacity.target
+usr/lib/systemd/user/gnome-session@gnome-flashback-compiz.target.d/compiz.conf
+usr/lib/systemd/user/gnome-session@gnome-flashback-compiz.target.d/session.conf
+usr/lib/systemd/user/gnome-session@gnome-flashback-metacity.target.d/metacity.conf
+usr/lib/systemd/user/gnome-session@gnome-flashback-metacity.target.d/session.conf
+usr/libexec/gnome-flashback-compiz
+usr/libexec/gnome-flashback-metacity
+usr/share/glib-2.0/schemas/00_gnome-flashback.gschema.override
+usr/share/gnome-panel/layouts/gnome-flashback.layout
+usr/share/gnome-session/
+usr/share/xsessions/

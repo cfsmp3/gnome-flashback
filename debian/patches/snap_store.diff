@@ -1,0 +1,33 @@
+From: Dmitry Shachnev <mitya57@ubuntu.com>
+Date: Fri, 26 Mar 2021 13:29:31 +0300
+Subject: Replace GNOME Software with Snap Store in the Applications menu
+
+Because Ubuntu ships Snap Store by default.
+---
+ data/menus/gnome-flashback-applications.menu | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/data/menus/gnome-flashback-applications.menu b/data/menus/gnome-flashback-applications.menu
+index 46f31fb..d92810d 100644
+--- a/data/menus/gnome-flashback-applications.menu
++++ b/data/menus/gnome-flashback-applications.menu
+@@ -210,16 +210,16 @@
+   </Menu> <!-- End Other -->
+ 
+   <Include>
+-    <Filename>org.gnome.Software.desktop</Filename>
++    <Filename>snap-store_snap-store.desktop</Filename>
+   </Include>
+ 
+-  <!-- Separator between menus and GNOME Software -->
++  <!-- Separator between menus and Snap Store -->
+   <Layout>
+     <Merge type="menus"/>
+     <Menuname>Other</Menuname>
+     <Merge type="files"/>
+     <Separator/>
+-    <Filename>org.gnome.Software.desktop</Filename>
++    <Filename>snap-store_snap-store.desktop</Filename>
+   </Layout>
+ 
+ </Menu> <!-- End Applications -->

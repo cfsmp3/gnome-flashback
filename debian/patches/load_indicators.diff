@@ -1,0 +1,29 @@
+From: Dmitry Shachnev <mitya57@ubuntu.com>
+Date: Mon, 19 Aug 2019 18:48:20 +0300
+Subject: Add indicator services to Wants: for the session configuration
+
+---
+ data/systemd/gnome-flashback.session.conf.in | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/data/systemd/gnome-flashback.session.conf.in b/data/systemd/gnome-flashback.session.conf.in
+index ce05d3c..39dadf3 100644
+--- a/data/systemd/gnome-flashback.session.conf.in
++++ b/data/systemd/gnome-flashback.session.conf.in
+@@ -15,4 +15,16 @@ Wants=gnome-flashback-polkit.service
+ 
+ Requires=gnome-session-x11-services-ready.target
+ Requires=gnome-flashback.target
++Requires=indicators-pre.target
+ Wants=gnome-panel.service
++
++# here we list the indicators that we want to load
++Wants=indicator-application.service
++Wants=indicator-bluetooth.service
++Wants=indicator-datetime.service
++Wants=indicator-keyboard.service
++Wants=indicator-messages.service
++Wants=indicator-power.service
++Wants=indicator-printers.service
++Wants=indicator-session.service
++Wants=indicator-sound.service
