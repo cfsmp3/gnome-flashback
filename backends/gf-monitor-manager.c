@@ -1420,7 +1420,7 @@ combine_gpu_lists (GfMonitorManager *manager,
   return list;
 }
 
-static void
+void
 gf_monitor_manager_get_crtc_gamma (GfMonitorManager  *self,
                                    GfCrtc            *crtc,
                                    gsize             *size,
@@ -1450,6 +1450,22 @@ gf_monitor_manager_get_crtc_gamma (GfMonitorManager  *self,
       if (blue)
         *blue = NULL;
     }
+}
+
+void
+gf_monitor_manager_set_crtc_gamma (GfMonitorManager *self,
+                                   GfCrtc           *crtc,
+                                   gsize             size,
+                                   gushort          *red,
+                                   gushort          *green,
+                                   gushort          *blue)
+{
+  GfMonitorManagerClass *manager_class;
+
+  manager_class = GF_MONITOR_MANAGER_GET_CLASS (self);
+
+  if (manager_class->set_crtc_gamma)
+    manager_class->set_crtc_gamma (self, crtc, size, red, green, blue);
 }
 
 static gboolean
@@ -1939,7 +1955,6 @@ gf_monitor_manager_handle_set_crtc_gamma (GfDBusDisplayConfig   *skeleton,
                                           GVariant              *blue_v,
                                           GfMonitorManager      *manager)
 {
-  GfMonitorManagerClass *manager_class;
   GList *combined_crtcs;
   GfCrtc *crtc;
   GBytes *red_bytes;
@@ -1949,8 +1964,6 @@ gf_monitor_manager_handle_set_crtc_gamma (GfDBusDisplayConfig   *skeleton,
   gushort *red;
   gushort *green;
   gushort *blue;
-
-  manager_class = GF_MONITOR_MANAGER_GET_CLASS (manager);
 
   if (serial != manager->serial)
     {
@@ -1983,8 +1996,7 @@ gf_monitor_manager_handle_set_crtc_gamma (GfDBusDisplayConfig   *skeleton,
   green = (gushort*) g_bytes_get_data (green_bytes, &dummy);
   blue = (gushort*) g_bytes_get_data (blue_bytes, &dummy);
 
-  if (manager_class->set_crtc_gamma)
-    manager_class->set_crtc_gamma (manager, crtc, size, red, green, blue);
+  gf_monitor_manager_set_crtc_gamma (manager, crtc, size, red, green, blue);
 
   gf_dbus_display_config_complete_set_crtc_gamma (skeleton, invocation);
 

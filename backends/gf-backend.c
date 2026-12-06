@@ -28,6 +28,7 @@
 #include <gio/gio.h>
 
 #include "gf-backend-x11-cm-private.h"
+#include "gf-color-manager-private.h"
 #include "gf-gpu-private.h"
 #include "gf-orientation-manager-private.h"
 #include "gf-settings-private.h"
@@ -38,6 +39,7 @@ typedef struct
   GfOrientationManager *orientation_manager;
 
   GfMonitorManager     *monitor_manager;
+  GfColorManager       *color_manager;
 
   guint                 upower_watch_id;
   GDBusProxy           *upower_proxy;
@@ -260,6 +262,7 @@ gf_backend_dispose (GObject *object)
   backend = GF_BACKEND (object);
   priv = gf_backend_get_instance_private (backend);
 
+  g_clear_object (&priv->color_manager);
   g_clear_object (&priv->monitor_manager);
   g_clear_object (&priv->orientation_manager);
   g_clear_object (&priv->settings);
@@ -297,6 +300,8 @@ gf_backend_real_post_init (GfBackend *backend)
   priv = gf_backend_get_instance_private (backend);
 
   gf_monitor_manager_setup (priv->monitor_manager);
+
+  priv->color_manager = gf_color_manager_new (backend);
 }
 
 static void
