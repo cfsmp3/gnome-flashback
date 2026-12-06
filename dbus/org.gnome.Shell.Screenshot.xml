@@ -6,6 +6,25 @@
     <annotation name="org.gtk.GDBus.C.Name" value="ScreenshotGen" />
 
     <!--
+        InteractiveScreenshot:
+        @success: whether the screenshot was captured
+        @uri: the file where the screenshot was saved
+
+        Lets the user choose what to capture: dragging selects an area,
+        clicking selects the window under the pointer and Enter selects
+        the whole screen. The screenshot is saved as png image in the
+        $XDG_PICTURES_DIR or the home directory if it doesn't exist.
+        It returns a boolean indicating whether the operation was
+        successful or not. The URI of the screenshot will be returned
+        in @uri. If the user cancels with Escape, the call fails with
+        G_IO_ERROR_CANCELLED.
+    -->
+    <method name="InteractiveScreenshot">
+      <arg type="b" direction="out" name="success"/>
+      <arg type="s" direction="out" name="uri"/>
+    </method>
+
+    <!--
         Screenshot:
         @filename: The filename for the screenshot
         @include_cursor: Whether to include the cursor image or not
@@ -83,6 +102,26 @@
       <arg type="s" direction="in" name="filename"/>
       <arg type="b" direction="out" name="success"/>
       <arg type="s" direction="out" name="filename_used"/>
+    </method>
+
+    <!--
+        PickColor:
+        @result: the picked color
+
+        Lets the user click a point on the screen and returns the color
+        of that pixel. If the user cancels with Escape, the call fails
+        with G_IO_ERROR_CANCELLED.
+
+        The @result vardict contains:
+        <variablelist>
+          <varlistentry>
+            <term>color (ddd)</term>
+            <listitem><para>The color, RGB values in the range [0,1].</para></listitem>
+          </varlistentry>
+        </variablelist>
+    -->
+    <method name="PickColor">
+      <arg type="a{sv}" direction="out" name="result"/>
     </method>
 
     <!--
