@@ -1321,6 +1321,18 @@ gf_monitor_config_manager_assign (GfMonitorManager  *manager,
           GList *o;
 
           monitor = gf_monitor_manager_get_monitor_from_spec (manager, monitor_spec);
+          if (!monitor)
+            {
+              g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED,
+                           "Configured monitor '%s %s' not found",
+                           monitor_spec->vendor, monitor_spec->product);
+
+              g_ptr_array_free (crtc_assignments, TRUE);
+              g_ptr_array_free (output_assignments, TRUE);
+              g_array_free (reserved_crtcs, TRUE);
+
+              return FALSE;
+            }
 
           for (o = gf_monitor_get_outputs (monitor); o; o = o->next)
             {
