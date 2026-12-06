@@ -22,7 +22,9 @@
 #include <gdk/gdk.h>
 #include <gdk/gdkx.h>
 #include <gdesktop-enums.h>
+#include <gtk/gtk.h>
 #include <string.h>
+#include <X11/extensions/XInput.h>
 #include <X11/extensions/XInput2.h>
 #include <X11/Xatom.h>
 #include <X11/XKBlib.h>
@@ -44,12 +46,50 @@ typedef void (* ConfigUintFunc)   (GfInputSettings *settings,
                                    GdkDevice       *device,
                                    guint            value);
 
+/* xf86-input-wacom button action codes, see Xwacom.h */
+#define WACOM_AC_KEY         0x00010000
+#define WACOM_AC_KEYBTNPRESS 0x00100000
+
+/* Up to four modifiers and a key, each pressed and released */
+#define WACOM_MAX_KEY_ACTIONS 10
+
+#define WACOM_ROTATE_NONE 0
+#define WACOM_ROTATE_HALF 3
+
 typedef struct
 {
-  GdkDevice       *device;
-  GSettings       *gsettings;
   GfInputSettings *settings;
+  GdkDevice       *device;
+
+  GSettings       *gsettings;
+  gulong           changed_id;
+
+  /* We only reset the matrix if we changed it before, so that mappings
+   * set by other means (e.g. xsetwacom) are kept when GNOME settings
+   * don't ask for one.
+   */
+  gboolean         matrix_set;
+
+  /* Tablet tools */
+  gulong           tool_changed_id;
+  guint64          tool_serial;
+  GSettings       *tool_settings;
+  gulong           tool_settings_changed_id;
+
+  /* Tablet pads */
+  GPtrArray       *pad_buttons;
+
+  /* Wacom button actions (X button numbers) that we have set */
+  guint64          button_actions_set;
 } DeviceMappingInfo;
+
+typedef struct
+{
+  DeviceMappingInfo *info;
+  guint              button;
+  GSettings         *gsettings;
+  gulong             changed_id;
+} PadButtonInfo;
 
 struct _GfInputSettings
 {
@@ -1135,28 +1175,107 @@ settings_changed_cb (GSettings       *gsettings,
     }
 }
 
-static GfMonitor *
-logical_monitor_find_monitor (GfLogicalMonitor *logical_monitor,
-                              const gchar      *vendor,
-                              const gchar      *product,
-                              const gchar      *serial)
+static gboolean
+device_is_tablet_tool (GdkDevice *device)
 {
-  GList *monitors;
-  GList *l;
+  GdkInputSource source;
 
-  monitors = gf_logical_monitor_get_monitors (logical_monitor);
+  source = gdk_device_get_source (device);
+
+  return source == GDK_SOURCE_PEN ||
+         source == GDK_SOURCE_ERASER ||
+         source == GDK_SOURCE_CURSOR;
+}
+
+static gboolean
+device_is_stylus (GdkDevice *device)
+{
+  GdkInputSource source;
+
+  source = gdk_device_get_source (device);
+
+  return source == GDK_SOURCE_PEN || source == GDK_SOURCE_ERASER;
+}
+
+static gboolean
+settings_has_key (GSettings   *gsettings,
+                  const gchar *key)
+{
+  GSettingsSchema *schema;
+  gboolean has_key;
+
+  g_object_get (gsettings, "settings-schema", &schema, NULL);
+  has_key = g_settings_schema_has_key (schema, key);
+  g_settings_schema_unref (schema);
+
+  return has_key;
+}
+
+static void *
+get_property_items (GfInputSettings *settings,
+                    GdkDevice       *device,
+                    const gchar     *property,
+                    Atom             type,
+                    gint             format,
+                    gulong          *nitems)
+{
+  Atom property_atom;
+  GdkDisplay *display;
+  gint rc;
+  Atom type_ret;
+  gint format_ret;
+  gulong bytes_after_ret;
+  guchar *data_ret;
+
+  *nitems = 0;
+
+  property_atom = XInternAtom (settings->xdisplay, property, True);
+  if (!property_atom)
+    return NULL;
+
+  data_ret = NULL;
+
+  display = gdk_display_get_default ();
+  gdk_x11_display_error_trap_push (display);
+
+  rc = XIGetProperty (settings->xdisplay, gdk_x11_device_get_id (device),
+                      property_atom, 0, 256, False, type, &type_ret,
+                      &format_ret, nitems, &bytes_after_ret, &data_ret);
+
+  gdk_x11_display_error_trap_pop_ignored (display);
+
+  if (rc == Success && type_ret == type && format_ret == format && *nitems > 0)
+    return data_ret;
+
+  if (data_ret)
+    XFree (data_ret);
+
+  *nitems = 0;
+
+  return NULL;
+}
+
+static gboolean
+monitor_has_twin (GfMonitor *monitor,
+                  GList     *monitors)
+{
+  GList *l;
 
   for (l = monitors; l; l = l->next)
     {
-      GfMonitor *monitor = l->data;
+      if (l->data == monitor)
+        continue;
 
-      if (g_strcmp0 (gf_monitor_get_vendor (monitor), vendor) == 0 &&
-          g_strcmp0 (gf_monitor_get_product (monitor), product) == 0 &&
-          g_strcmp0 (gf_monitor_get_serial (monitor), serial) == 0)
-        return monitor;
+      if (g_strcmp0 (gf_monitor_get_vendor (monitor),
+                     gf_monitor_get_vendor (l->data)) == 0 &&
+          g_strcmp0 (gf_monitor_get_product (monitor),
+                     gf_monitor_get_product (l->data)) == 0 &&
+          g_strcmp0 (gf_monitor_get_serial (monitor),
+                     gf_monitor_get_serial (l->data)) == 0)
+        return TRUE;
     }
 
-  return NULL;
+  return FALSE;
 }
 
 static void
@@ -1168,9 +1287,7 @@ find_monitor (GfInputSettings   *settings,
 {
   gchar **edid;
   guint n_values;
-  GfMonitorManager *monitor_manager;
-  GList *logical_monitors;
-  GfMonitor *monitor;
+  GList *monitors;
   GList *l;
 
   if (!settings->monitor_manager)
@@ -1179,10 +1296,10 @@ find_monitor (GfInputSettings   *settings,
   edid = g_settings_get_strv (gsettings, "output");
   n_values = g_strv_length (edid);
 
-  if (n_values != 3)
+  if (n_values < 3)
     {
       g_warning ("EDID configuration for device '%s' is incorrect, "
-                 "must have 3 values", gdk_device_get_name (device));
+                 "must have at least 3 values", gdk_device_get_name (device));
 
       g_strfreev (edid);
       return;
@@ -1194,35 +1311,58 @@ find_monitor (GfInputSettings   *settings,
       return;
     }
 
-  monitor_manager = settings->monitor_manager;
-  logical_monitors = gf_monitor_manager_get_logical_monitors (monitor_manager);
+  monitors = gf_monitor_manager_get_monitors (settings->monitor_manager);
 
-  for (l = logical_monitors; l; l = l->next)
+  for (l = monitors; l; l = l->next)
     {
-      GfLogicalMonitor *logical_monitor = l->data;
+      GfMonitor *monitor;
+      GfLogicalMonitor *logical_monitor;
 
-      monitor = logical_monitor_find_monitor (logical_monitor,
-                                              edid[0], edid[1], edid[2]);
+      monitor = l->data;
+      logical_monitor = gf_monitor_get_logical_monitor (monitor);
 
-      if (monitor)
-        {
-          if (out_monitor)
-            *out_monitor = monitor;
+      if (!logical_monitor)
+        continue;
 
-          if (out_logical_monitor)
-            *out_logical_monitor = logical_monitor;
+      if (g_strcmp0 (gf_monitor_get_vendor (monitor), edid[0]) != 0 ||
+          g_strcmp0 (gf_monitor_get_product (monitor), edid[1]) != 0 ||
+          g_strcmp0 (gf_monitor_get_serial (monitor), edid[2]) != 0)
+        continue;
 
-          break;
-        }
+      /* The 4th value if set contains the connector (e.g. HDMI-1), use
+       * it for disambiguation if multiple monitors with the same EDID
+       * data are found.
+       */
+      if (n_values >= 4 &&
+          monitor_has_twin (monitor, monitors) &&
+          g_strcmp0 (gf_monitor_get_connector (monitor), edid[3]) != 0)
+        continue;
+
+      if (out_monitor)
+        *out_monitor = monitor;
+
+      if (out_logical_monitor)
+        *out_logical_monitor = logical_monitor;
+
+      break;
     }
 
   g_strfreev (edid);
 }
 
+static gboolean
+device_is_absolute (DeviceMappingInfo *info)
+{
+  if (gdk_device_get_source (info->device) == GDK_SOURCE_TOUCHSCREEN)
+    return TRUE;
+
+  return g_settings_get_enum (info->gsettings, "mapping") ==
+         G_DESKTOP_TABLET_MAPPING_ABSOLUTE;
+}
+
 static void
-update_device_display (GfInputSettings *settings,
-                       GSettings       *gsettings,
-                       GdkDevice       *device)
+update_device_display (GfInputSettings   *settings,
+                       DeviceMappingInfo *info)
 {
   GdkInputSource source;
   GfMonitor *monitor;
@@ -1230,11 +1370,11 @@ update_device_display (GfInputSettings *settings,
   gfloat matrix[6] = { 1, 0, 0, 0, 1, 0 };
   gfloat full_matrix[9];
 
-  source = gdk_device_get_source (device);
+  source = gdk_device_get_source (info->device);
 
-  if (/*get_device_type (device) != CLUTTER_TABLET_DEVICE && */
-      source != GDK_SOURCE_PEN &&
+  if (source != GDK_SOURCE_PEN &&
       source != GDK_SOURCE_ERASER &&
+      source != GDK_SOURCE_CURSOR &&
       source != GDK_SOURCE_TOUCHSCREEN)
     return;
 
@@ -1242,14 +1382,18 @@ update_device_display (GfInputSettings *settings,
   logical_monitor = NULL;
 
   /* If mapping is relative, the device can move on all displays */
-  if (source == GDK_SOURCE_TOUCHSCREEN /* ||
-      get_mapping_mode (device) == CLUTTER_INPUT_DEVICE_MAPPING_ABSOLUTE*/)
-    find_monitor (settings, gsettings, device, &monitor, &logical_monitor);
+  if (device_is_absolute (info))
+    find_monitor (settings, info->gsettings, info->device,
+                  &monitor, &logical_monitor);
 
   if (monitor)
     {
       gf_monitor_manager_get_monitor_matrix (settings->monitor_manager,
                                              monitor, logical_monitor, matrix);
+    }
+  else if (!info->matrix_set)
+    {
+      return;
     }
 
   full_matrix[0] = matrix[0];
@@ -1262,9 +1406,970 @@ update_device_display (GfInputSettings *settings,
   full_matrix[7] = 0;
   full_matrix[8] = 1;
 
-  change_property (settings, device, "Coordinate Transformation Matrix",
+  change_property (settings, info->device, "Coordinate Transformation Matrix",
                    XInternAtom (settings->xdisplay, "FLOAT", False),
                    32, &full_matrix, 9);
+
+  info->matrix_set = monitor != NULL;
+}
+
+static void
+set_tablet_mapping (GfInputSettings       *settings,
+                    GdkDevice             *device,
+                    GDesktopTabletMapping  mapping)
+{
+  GdkDisplay *display;
+  XDevice *xdevice;
+
+  display = gdk_display_get_default ();
+  gdk_x11_display_error_trap_push (display);
+
+  xdevice = XOpenDevice (settings->xdisplay, gdk_x11_device_get_id (device));
+
+  if (xdevice)
+    {
+      XSetDeviceMode (settings->xdisplay, xdevice,
+                      mapping == G_DESKTOP_TABLET_MAPPING_ABSOLUTE ?
+                      Absolute : Relative);
+
+      XCloseDevice (settings->xdisplay, xdevice);
+    }
+
+  gdk_x11_display_error_trap_pop_ignored (display);
+}
+
+static void
+update_tablet_mapping (GfInputSettings   *settings,
+                       DeviceMappingInfo *info)
+{
+  GDesktopTabletMapping mapping;
+
+  if (!device_is_tablet_tool (info->device))
+    return;
+
+  mapping = g_settings_get_enum (info->gsettings, "mapping");
+  set_tablet_mapping (settings, info->device, mapping);
+}
+
+static gboolean
+get_device_area (GfInputSettings *settings,
+                 GdkDevice       *device,
+                 gint            *x,
+                 gint            *y,
+                 gint            *width,
+                 gint            *height)
+{
+  GdkDisplay *display;
+  XIDeviceInfo *device_info;
+  gint n_devices;
+  Atom abs_x;
+  Atom abs_y;
+  gint i;
+
+  *x = *y = *width = *height = 0;
+
+  display = gdk_display_get_default ();
+  gdk_x11_display_error_trap_push (display);
+
+  device_info = XIQueryDevice (settings->xdisplay,
+                               gdk_x11_device_get_id (device),
+                               &n_devices);
+
+  gdk_x11_display_error_trap_pop_ignored (display);
+
+  if (n_devices <= 0 || !device_info)
+    return FALSE;
+
+  abs_x = XInternAtom (settings->xdisplay, "Abs X", True);
+  abs_y = XInternAtom (settings->xdisplay, "Abs Y", True);
+
+  for (i = 0; i < device_info->num_classes; i++)
+    {
+      XIValuatorClassInfo *valuator;
+
+      valuator = (XIValuatorClassInfo *) device_info->classes[i];
+
+      if (valuator->type != XIValuatorClass)
+        continue;
+
+      if (valuator->label == abs_x)
+        {
+          *x = (gint) valuator->min;
+          *width = (gint) (valuator->max - valuator->min);
+        }
+      else if (valuator->label == abs_y)
+        {
+          *y = (gint) valuator->min;
+          *height = (gint) (valuator->max - valuator->min);
+        }
+    }
+
+  XIFreeDeviceInfo (device_info);
+
+  return *width > 0 && *height > 0;
+}
+
+static gdouble
+get_output_aspect_ratio (GfInputSettings   *settings,
+                         DeviceMappingInfo *info)
+{
+  GfMonitorManager *monitor_manager;
+  GfLogicalMonitor *logical_monitor;
+  gint width;
+  gint height;
+
+  monitor_manager = settings->monitor_manager;
+
+  if (!monitor_manager)
+    return 0;
+
+  logical_monitor = NULL;
+
+  if (device_is_absolute (info))
+    find_monitor (settings, info->gsettings, info->device,
+                  NULL, &logical_monitor);
+
+  if (logical_monitor)
+    {
+      GfRectangle layout;
+
+      layout = gf_logical_monitor_get_layout (logical_monitor);
+      width = layout.width;
+      height = layout.height;
+    }
+  else
+    {
+      width = monitor_manager->screen_width;
+      height = monitor_manager->screen_height;
+    }
+
+  if (width <= 0 || height <= 0)
+    return 0;
+
+  return (gdouble) width / height;
+}
+
+static void
+set_wacom_tablet_area (GfInputSettings *settings,
+                       GdkDevice       *device,
+                       const gdouble    padding[4],
+                       gdouble          aspect_ratio)
+{
+  gint x, y, width, height;
+  gdouble area_x, area_y, area_width, area_height;
+  gint32 area[4];
+
+  if (!get_device_area (settings, device, &x, &y, &width, &height))
+    return;
+
+  area_x = x + width * padding[0];
+  area_y = y + height * padding[2];
+  area_width = width * (1 - padding[0] - padding[1]);
+  area_height = height * (1 - padding[2] - padding[3]);
+
+  if (aspect_ratio > 0)
+    {
+      gdouble device_aspect;
+
+      device_aspect = area_width / area_height;
+
+      if (device_aspect > aspect_ratio)
+        area_width = area_height * aspect_ratio;
+      else if (device_aspect < aspect_ratio)
+        area_height = area_width / aspect_ratio;
+    }
+
+  area[0] = (gint32) area_x;
+  area[1] = (gint32) area_y;
+  area[2] = (gint32) (area_x + area_width);
+  area[3] = (gint32) (area_y + area_height);
+
+  change_property (settings, device, "Wacom Tablet Area",
+                   XA_INTEGER, 32, &area, 4);
+}
+
+static gchar *
+get_device_node (GfInputSettings *settings,
+                 GdkDevice       *device)
+{
+  gchar *data;
+  gulong nitems;
+  gchar *node;
+
+  data = get_property_items (settings, device, "Device Node",
+                             XA_STRING, 8, &nitems);
+
+  if (!data)
+    return NULL;
+
+  node = g_strndup (data, nitems);
+  XFree (data);
+
+  return node;
+}
+
+static gboolean
+device_has_property (GfInputSettings *settings,
+                     GdkDevice       *device,
+                     const gchar     *property,
+                     Atom             type,
+                     gint             format)
+{
+  void *data;
+
+  data = get_property (settings, device, property, type, format, 1);
+
+  if (!data)
+    return FALSE;
+
+  XFree (data);
+
+  return TRUE;
+}
+
+static GdkDevice *
+find_calibration_device (GfInputSettings *settings,
+                         GdkDevice       *device)
+{
+  Atom float_atom;
+  gchar *node;
+  GList *devices;
+  GList *l;
+  GdkDevice *calibration_device;
+
+  float_atom = XInternAtom (settings->xdisplay, "FLOAT", False);
+
+  if (device_has_property (settings, device, "libinput Calibration Matrix",
+                           float_atom, 32))
+    return device;
+
+  /* xf86-input-libinput only has the calibration matrix on the device of
+   * the tablet, not on the devices it adds for each tool. They share the
+   * device node.
+   */
+  if (!device_has_property (settings, device, "libinput Tablet Tool Serial",
+                            XA_CARDINAL, 32))
+    return NULL;
+
+  node = get_device_node (settings, device);
+
+  if (!node)
+    return NULL;
+
+  devices = gdk_seat_get_slaves (settings->seat, GDK_SEAT_CAPABILITY_ALL);
+  calibration_device = NULL;
+
+  for (l = devices; l; l = l->next)
+    {
+      gchar *other_node;
+
+      if (l->data == device)
+        continue;
+
+      other_node = get_device_node (settings, l->data);
+
+      if (g_strcmp0 (node, other_node) == 0 &&
+          device_has_property (settings, l->data,
+                               "libinput Calibration Matrix",
+                               float_atom, 32))
+        calibration_device = l->data;
+
+      g_free (other_node);
+
+      if (calibration_device)
+        break;
+    }
+
+  g_list_free (devices);
+  g_free (node);
+
+  return calibration_device;
+}
+
+static void
+set_libinput_tablet_area (GfInputSettings *settings,
+                          GdkDevice       *device,
+                          const gdouble    padding[4],
+                          gdouble          aspect_ratio)
+{
+  Atom float_atom;
+  GdkDevice *calibration_device;
+  gfloat *defaults;
+  guint32 ratio[2] = { 0, 0 };
+
+  float_atom = XInternAtom (settings->xdisplay, "FLOAT", False);
+
+  /* Screen tablets have a calibration matrix, use it for the area. */
+  calibration_device = find_calibration_device (settings, device);
+  defaults = NULL;
+
+  if (calibration_device)
+    defaults = get_property (settings, calibration_device,
+                             "libinput Calibration Matrix Default",
+                             float_atom, 32, 9);
+
+  if (defaults)
+    {
+      gdouble scale_x;
+      gdouble scale_y;
+      gfloat area[9] = { 0 };
+      gfloat matrix[9];
+      gint i, j, k;
+
+      scale_x = 1 / (1 - padding[0] - padding[1]);
+      scale_y = 1 / (1 - padding[2] - padding[3]);
+
+      area[0] = (gfloat) scale_x;
+      area[2] = (gfloat) (-padding[0] * scale_x);
+      area[4] = (gfloat) scale_y;
+      area[5] = (gfloat) (-padding[2] * scale_y);
+      area[8] = 1;
+
+      for (i = 0; i < 3; i++)
+        {
+          for (j = 0; j < 3; j++)
+            {
+              matrix[i * 3 + j] = 0;
+
+              for (k = 0; k < 3; k++)
+                matrix[i * 3 + j] += area[i * 3 + k] * defaults[k * 3 + j];
+            }
+        }
+
+      change_property (settings, calibration_device,
+                       "libinput Calibration Matrix",
+                       float_atom, 32, &matrix, 9);
+
+      XFree (defaults);
+    }
+
+  /* External tablets have an area ratio instead */
+  if (aspect_ratio > 0)
+    {
+      ratio[0] = (guint32) (aspect_ratio * 1000);
+      ratio[1] = 1000;
+    }
+
+  change_property (settings, device, "libinput Tablet Tool Area Ratio",
+                   XA_CARDINAL, 32, &ratio, 2);
+}
+
+static void
+update_tablet_area (GfInputSettings   *settings,
+                    DeviceMappingInfo *info)
+{
+  GVariant *variant;
+  const gdouble *area;
+  gsize n_elems;
+  gdouble padding[4] = { 0 };
+  gdouble aspect_ratio;
+
+  if (!device_is_tablet_tool (info->device))
+    return;
+
+  variant = g_settings_get_value (info->gsettings, "area");
+  area = g_variant_get_fixed_array (variant, &n_elems, sizeof (gdouble));
+
+  if (n_elems == 4 &&
+      area[0] >= 0 && area[1] >= 0 && area[2] >= 0 && area[3] >= 0 &&
+      area[0] + area[1] < 1 && area[2] + area[3] < 1)
+    memcpy (padding, area, sizeof (padding));
+
+  g_variant_unref (variant);
+
+  aspect_ratio = 0;
+  if (g_settings_get_boolean (info->gsettings, "keep-aspect"))
+    aspect_ratio = get_output_aspect_ratio (settings, info);
+
+  set_wacom_tablet_area (settings, info->device, padding, aspect_ratio);
+  set_libinput_tablet_area (settings, info->device, padding, aspect_ratio);
+}
+
+static void
+update_tablet_left_handed (GfInputSettings   *settings,
+                           DeviceMappingInfo *info)
+{
+  gboolean enabled;
+  guchar rotation;
+
+  if (!device_is_tablet_tool (info->device) &&
+      gdk_device_get_source (info->device) != GDK_SOURCE_TABLET_PAD)
+    return;
+
+  enabled = g_settings_get_boolean (info->gsettings, "left-handed");
+  rotation = enabled ? WACOM_ROTATE_HALF : WACOM_ROTATE_NONE;
+
+  change_property (settings, info->device, "Wacom Rotation",
+                   XA_INTEGER, 8, &rotation, 1);
+
+  set_left_handed (settings, info->device, enabled);
+}
+
+static gboolean
+keybinding_to_wacom_action (GfInputSettings *settings,
+                            const gchar     *keybinding,
+                            guint32         *action,
+                            gulong          *n_action)
+{
+  static const struct
+  {
+    GdkModifierType mask;
+    KeySym          keysym;
+  } modifiers[] = {
+    { GDK_SHIFT_MASK, XK_Shift_L },
+    { GDK_CONTROL_MASK, XK_Control_L },
+    { GDK_MOD1_MASK, XK_Alt_L },
+    { GDK_SUPER_MASK, XK_Super_L }
+  };
+
+  guint keyval;
+  GdkModifierType mods;
+  KeyCode keycode;
+  KeyCode modifier_keycodes[G_N_ELEMENTS (modifiers)];
+  guint n_modifiers;
+  guint i;
+  gulong n;
+
+  if (!keybinding || !*keybinding)
+    return FALSE;
+
+  gtk_accelerator_parse (keybinding, &keyval, &mods);
+  if (keyval == 0)
+    return FALSE;
+
+  keycode = XKeysymToKeycode (settings->xdisplay, keyval);
+  if (keycode == 0)
+    return FALSE;
+
+  n_modifiers = 0;
+  for (i = 0; i < G_N_ELEMENTS (modifiers); i++)
+    {
+      KeyCode modifier_keycode;
+
+      if ((mods & modifiers[i].mask) == 0)
+        continue;
+
+      modifier_keycode = XKeysymToKeycode (settings->xdisplay,
+                                           modifiers[i].keysym);
+
+      if (modifier_keycode != 0)
+        modifier_keycodes[n_modifiers++] = modifier_keycode;
+    }
+
+  n = 0;
+
+  for (i = 0; i < n_modifiers; i++)
+    action[n++] = WACOM_AC_KEY | WACOM_AC_KEYBTNPRESS | modifier_keycodes[i];
+
+  action[n++] = WACOM_AC_KEY | WACOM_AC_KEYBTNPRESS | keycode;
+  action[n++] = WACOM_AC_KEY | keycode;
+
+  for (i = n_modifiers; i > 0; i--)
+    action[n++] = WACOM_AC_KEY | modifier_keycodes[i - 1];
+
+  *n_action = n;
+
+  return TRUE;
+}
+
+/* Makes the xf86-input-wacom driver send a key combination when a
+ * button is pressed. If keybinding is NULL, the button gets its default
+ * action back, but only if we changed it before.
+ */
+static void
+set_wacom_button_action (GfInputSettings   *settings,
+                         DeviceMappingInfo *info,
+                         guint              button,
+                         const gchar       *keybinding)
+{
+  guint32 *actions;
+  gulong n_actions;
+  guint32 action[WACOM_MAX_KEY_ACTIONS];
+  gulong n_action;
+  guint64 mask;
+  GdkDisplay *display;
+  Atom actions_atom;
+
+  if (button == 0 || button > 64)
+    return;
+
+  mask = G_GUINT64_CONSTANT (1) << (button - 1);
+
+  if (!keybinding_to_wacom_action (settings, keybinding, action, &n_action))
+    {
+      n_action = 0;
+
+      if ((info->button_actions_set & mask) == 0)
+        return;
+    }
+
+  actions = get_property_items (settings, info->device, "Wacom Button Actions",
+                                XA_ATOM, 32, &n_actions);
+
+  if (!actions)
+    return;
+
+  if (button > n_actions || actions[button - 1] == None)
+    {
+      XFree (actions);
+      return;
+    }
+
+  display = gdk_display_get_default ();
+  gdk_x11_display_error_trap_push (display);
+
+  /* XI properties are packed, the atoms are 32 bit. Setting an action
+   * to None resets it to the default.
+   */
+  if (n_action > 0)
+    {
+      XIChangeProperty (settings->xdisplay,
+                        gdk_x11_device_get_id (info->device),
+                        (Atom) actions[button - 1], XA_INTEGER, 32,
+                        XIPropModeReplace, (guchar *) action, n_action);
+
+      info->button_actions_set |= mask;
+    }
+  else
+    {
+      actions[button - 1] = None;
+      info->button_actions_set &= ~mask;
+    }
+
+  actions_atom = XInternAtom (settings->xdisplay, "Wacom Button Actions", True);
+  XIChangeProperty (settings->xdisplay, gdk_x11_device_get_id (info->device),
+                    actions_atom, XA_ATOM, 32, XIPropModeReplace,
+                    (guchar *) actions, n_actions);
+
+  gdk_x11_display_error_trap_pop_ignored (display);
+
+  XFree (actions);
+}
+
+static guint
+action_to_button (GDesktopStylusButtonAction action,
+                  guint                      button)
+{
+  /* Other actions (keybinding, switch-monitor) keep the button as is */
+  if (action == G_DESKTOP_STYLUS_BUTTON_ACTION_MIDDLE)
+    return 2;
+  else if (action == G_DESKTOP_STYLUS_BUTTON_ACTION_RIGHT)
+    return 3;
+  else if (action == G_DESKTOP_STYLUS_BUTTON_ACTION_BACK)
+    return 8;
+  else if (action == G_DESKTOP_STYLUS_BUTTON_ACTION_FORWARD)
+    return 9;
+
+  return button;
+}
+
+static void
+set_stylus_button_map (GfInputSettings            *settings,
+                       GdkDevice                  *device,
+                       GDesktopStylusButtonAction  primary,
+                       GDesktopStylusButtonAction  secondary,
+                       GDesktopStylusButtonAction  tertiary)
+{
+  GdkDisplay *display;
+  XDevice *xdevice;
+
+  display = gdk_display_get_default ();
+  gdk_x11_display_error_trap_push (display);
+
+  xdevice = XOpenDevice (settings->xdisplay, gdk_x11_device_get_id (device));
+
+  if (xdevice)
+    {
+      guchar map[256];
+      gint n_buttons;
+
+      n_buttons = XGetDeviceButtonMapping (settings->xdisplay, xdevice,
+                                           map, sizeof (map));
+
+      /* Button 2 is BTN_STYLUS, 3 is BTN_STYLUS2 and 8 is BTN_STYLUS3 */
+      if (n_buttons >= 3)
+        {
+          map[1] = action_to_button (primary, 2);
+          map[2] = action_to_button (secondary, 3);
+
+          if (n_buttons >= 8)
+            map[7] = action_to_button (tertiary, 8);
+
+          XSetDeviceButtonMapping (settings->xdisplay, xdevice, map, n_buttons);
+        }
+
+      XCloseDevice (settings->xdisplay, xdevice);
+    }
+
+  gdk_x11_display_error_trap_pop_ignored (display);
+}
+
+static void
+update_stylus_buttons (GfInputSettings   *settings,
+                       DeviceMappingInfo *info)
+{
+  static const struct
+  {
+    const gchar *prefix;
+    guint        button;
+  } buttons[] = {
+    { "button", 2 },
+    { "secondary-button", 3 },
+    { "tertiary-button", 8 }
+  };
+
+  GDesktopStylusButtonAction primary;
+  GDesktopStylusButtonAction secondary;
+  GDesktopStylusButtonAction tertiary;
+  guint i;
+
+  primary = g_settings_get_enum (info->tool_settings, "button-action");
+  secondary = g_settings_get_enum (info->tool_settings, "secondary-button-action");
+  tertiary = g_settings_get_enum (info->tool_settings, "tertiary-button-action");
+
+  set_stylus_button_map (settings, info->device, primary, secondary, tertiary);
+
+  for (i = 0; i < G_N_ELEMENTS (buttons); i++)
+    {
+      gchar *key;
+      gchar *action;
+      gchar *keybinding;
+
+      key = g_strdup_printf ("%s-action", buttons[i].prefix);
+      action = g_settings_get_string (info->tool_settings, key);
+      g_free (key);
+
+      keybinding = NULL;
+      key = g_strdup_printf ("%s-keybinding", buttons[i].prefix);
+
+      if (g_strcmp0 (action, "keybinding") == 0 &&
+          settings_has_key (info->tool_settings, key))
+        keybinding = g_settings_get_string (info->tool_settings, key);
+
+      set_wacom_button_action (settings, info, buttons[i].button, keybinding);
+
+      g_free (keybinding);
+      g_free (action);
+      g_free (key);
+    }
+}
+
+static void
+set_stylus_pressure (GfInputSettings *settings,
+                     GdkDevice       *device,
+                     const gint32     curve[4],
+                     const gdouble    range[2])
+{
+  gint32 wacom_curve[4] = { curve[0], curve[1], curve[2], curve[3] };
+  gint32 threshold;
+  Atom float_atom;
+  gfloat libinput_curve[8];
+  gfloat libinput_range[2];
+
+  change_property (settings, device, "Wacom Pressurecurve",
+                   XA_INTEGER, 32, &wacom_curve, 4);
+
+  /* The wacom driver doesn't have a full equivalent to the pressure range.
+   * Threshold only applies to the tip down event but that's better than
+   * nothing. -1 restores the driver default.
+   */
+  threshold = range[0] > 0 ? (gint32) MAX (2048 * range[0], 1.0) : -1;
+  change_property (settings, device, "Wacom Pressure Threshold",
+                   XA_INTEGER, 32, &threshold, 1);
+
+  float_atom = XInternAtom (settings->xdisplay, "FLOAT", False);
+
+  libinput_curve[0] = 0;
+  libinput_curve[1] = 0;
+  libinput_curve[2] = curve[0] / 100.0;
+  libinput_curve[3] = curve[1] / 100.0;
+  libinput_curve[4] = curve[2] / 100.0;
+  libinput_curve[5] = curve[3] / 100.0;
+  libinput_curve[6] = 1;
+  libinput_curve[7] = 1;
+
+  change_property (settings, device, "libinput Tablet Tool Pressurecurve",
+                   float_atom, 32, &libinput_curve, 8);
+
+  libinput_range[0] = range[0];
+  libinput_range[1] = range[1];
+
+  change_property (settings, device, "libinput Tablet Tool Pressure Range",
+                   float_atom, 32, &libinput_range, 2);
+}
+
+static void
+update_stylus_pressure (GfInputSettings   *settings,
+                        DeviceMappingInfo *info)
+{
+  const gchar *curve_key;
+  const gchar *range_key;
+  GVariant *variant;
+  const gint32 *curve;
+  gint32 curve_values[4];
+  gsize n_elems;
+  gdouble range[2] = { 0, 1 };
+
+  curve_key = "pressure-curve";
+  range_key = "pressure-range";
+
+  if (gdk_device_get_source (info->device) == GDK_SOURCE_ERASER &&
+      settings_has_key (info->tool_settings, "eraser-pressure-curve"))
+    {
+      curve_key = "eraser-pressure-curve";
+      range_key = "eraser-pressure-range";
+    }
+
+  variant = g_settings_get_value (info->tool_settings, curve_key);
+  curve = g_variant_get_fixed_array (variant, &n_elems, sizeof (gint32));
+
+  if (n_elems != 4)
+    {
+      g_variant_unref (variant);
+      return;
+    }
+
+  memcpy (curve_values, curve, sizeof (curve_values));
+  g_variant_unref (variant);
+
+  if (settings_has_key (info->tool_settings, range_key))
+    {
+      const gint32 *percent;
+
+      variant = g_settings_get_value (info->tool_settings, range_key);
+      percent = g_variant_get_fixed_array (variant, &n_elems, sizeof (gint32));
+
+      if (n_elems == 2)
+        {
+          range[0] = CLAMP (percent[0] / 100.0, 0.0, 1.0);
+          range[1] = CLAMP (percent[1] / 100.0, 0.0, 1.0);
+        }
+
+      g_variant_unref (variant);
+
+      if (range[0] >= range[1])
+        return;
+    }
+
+  set_stylus_pressure (settings, info->device, curve_values, range);
+}
+
+static void
+apply_stylus_settings (GfInputSettings   *settings,
+                       DeviceMappingInfo *info)
+{
+  update_stylus_pressure (settings, info);
+  update_stylus_buttons (settings, info);
+}
+
+static void
+tool_settings_changed_cb (GSettings         *gsettings,
+                          const gchar       *key,
+                          DeviceMappingInfo *info)
+{
+  apply_stylus_settings (info->settings, info);
+}
+
+static guint64
+get_tool_serial (GfInputSettings *settings,
+                 GdkDevice       *device)
+{
+  guint32 *data;
+  guint64 serial;
+
+  /* xf86-input-libinput creates a device for each tool */
+  data = get_property (settings, device, "libinput Tablet Tool Serial",
+                       XA_CARDINAL, 32, 1);
+
+  if (data)
+    {
+      serial = data[0];
+      XFree (data);
+
+      return serial;
+    }
+
+  /* xf86-input-wacom: the tool in proximity, or the last one that was */
+  data = get_property (settings, device, "Wacom Serial IDs",
+                       XA_INTEGER, 32, 5);
+
+  if (data)
+    {
+      serial = data[3] != 0 ? data[3] : data[1];
+      XFree (data);
+
+      return serial;
+    }
+
+  return 0;
+}
+
+static GSettings *
+lookup_tool_settings (GdkDevice *device,
+                      guint64    serial)
+{
+  gchar *path;
+  GSettings *gsettings;
+
+  /* The Wacom driver uses serial 1 for serial-less devices but 1 is not a
+   * real serial, so let's custom-case this
+   */
+  if (serial == 0 || serial == 1)
+    {
+      path = g_strdup_printf ("/org/gnome/desktop/peripherals/stylus/default-%s:%s/",
+                              gdk_device_get_vendor_id (device),
+                              gdk_device_get_product_id (device));
+    }
+  else
+    {
+      path = g_strdup_printf ("/org/gnome/desktop/peripherals/stylus/%" G_GINT64_MODIFIER "x/",
+                              serial);
+    }
+
+  gsettings = g_settings_new_with_path ("org.gnome.desktop.peripherals.tablet.stylus",
+                                        path);
+  g_free (path);
+
+  return gsettings;
+}
+
+static void
+update_device_tool (GfInputSettings   *settings,
+                    DeviceMappingInfo *info,
+                    guint64            serial)
+{
+  if (!device_is_stylus (info->device))
+    return;
+
+  if (!info->tool_settings || info->tool_serial != serial)
+    {
+      if (info->tool_settings)
+        {
+          g_clear_signal_handler (&info->tool_settings_changed_id,
+                                  info->tool_settings);
+          g_clear_object (&info->tool_settings);
+        }
+
+      info->tool_serial = serial;
+      info->tool_settings = lookup_tool_settings (info->device, serial);
+      info->tool_settings_changed_id =
+        g_signal_connect (info->tool_settings, "changed",
+                          G_CALLBACK (tool_settings_changed_cb), info);
+    }
+
+  apply_stylus_settings (settings, info);
+}
+
+static void
+tool_changed_cb (GdkDevice         *device,
+                 GdkDeviceTool     *tool,
+                 DeviceMappingInfo *info)
+{
+  /* Keep the settings of the last tool when it leaves proximity */
+  if (!tool)
+    return;
+
+  update_device_tool (info->settings, info, gdk_device_tool_get_serial (tool));
+}
+
+static void
+update_pad_button (GfInputSettings *settings,
+                   PadButtonInfo   *button_info)
+{
+  gchar *action;
+  gchar *keybinding;
+  guint button;
+
+  action = g_settings_get_string (button_info->gsettings, "action");
+  keybinding = NULL;
+
+  /* Other actions need the compositor, which X11 doesn't have */
+  if (g_strcmp0 (action, "keybinding") == 0)
+    keybinding = g_settings_get_string (button_info->gsettings, "keybinding");
+
+  /* X buttons 4 to 7 are reserved for scrolling */
+  button = button_info->button < 3 ?
+           button_info->button + 1 :
+           button_info->button + 5;
+
+  set_wacom_button_action (settings, button_info->info, button, keybinding);
+
+  g_free (keybinding);
+  g_free (action);
+}
+
+static void
+pad_button_changed_cb (GSettings     *gsettings,
+                       const gchar   *key,
+                       PadButtonInfo *button_info)
+{
+  update_pad_button (button_info->info->settings, button_info);
+}
+
+static void
+pad_button_info_free (gpointer data)
+{
+  PadButtonInfo *button_info;
+
+  button_info = data;
+
+  g_clear_signal_handler (&button_info->changed_id, button_info->gsettings);
+  g_object_unref (button_info->gsettings);
+  g_free (button_info);
+}
+
+static void
+add_pad_buttons (GfInputSettings   *settings,
+                 DeviceMappingInfo *info)
+{
+  guint32 *actions;
+  gulong n_actions;
+  guint n_buttons;
+  guint i;
+
+  if (gdk_device_get_source (info->device) != GDK_SOURCE_TABLET_PAD)
+    return;
+
+  /* Only xf86-input-wacom can map pad buttons to key combinations */
+  actions = get_property_items (settings, info->device, "Wacom Button Actions",
+                                XA_ATOM, 32, &n_actions);
+
+  if (!actions)
+    return;
+
+  XFree (actions);
+
+  n_buttons = n_actions > 7 ? n_actions - 4 : MIN (n_actions, 3);
+  n_buttons = MIN (n_buttons, 26);
+
+  info->pad_buttons = g_ptr_array_new_with_free_func (pad_button_info_free);
+
+  for (i = 0; i < n_buttons; i++)
+    {
+      PadButtonInfo *button_info;
+      gchar *path;
+
+      path = g_strdup_printf ("/org/gnome/desktop/peripherals/tablets/%s:%s/button%c/",
+                              gdk_device_get_vendor_id (info->device),
+                              gdk_device_get_product_id (info->device),
+                              'A' + i);
+
+      button_info = g_new0 (PadButtonInfo, 1);
+      button_info->info = info;
+      button_info->button = i;
+      button_info->gsettings =
+        g_settings_new_with_path ("org.gnome.desktop.peripherals.tablet.pad-button",
+                                  path);
+
+      button_info->changed_id =
+        g_signal_connect (button_info->gsettings, "changed",
+                          G_CALLBACK (pad_button_changed_cb), button_info);
+
+      g_ptr_array_add (info->pad_buttons, button_info);
+      g_free (path);
+
+      update_pad_button (settings, button_info);
+    }
 }
 
 static void
@@ -1272,20 +2377,18 @@ monitors_changed_cb (GfMonitorManager *monitor_manager,
                      GfInputSettings  *settings)
 {
   GHashTableIter iter;
-  gpointer key;
   gpointer value;
 
   g_hash_table_iter_init (&iter, settings->mappable_devices);
 
-  while (g_hash_table_iter_next (&iter, &key, &value))
+  while (g_hash_table_iter_next (&iter, NULL, &value))
     {
-      GSettings *gsettings;
-      GdkDevice *device;
+      DeviceMappingInfo *info;
 
-      gsettings = G_SETTINGS (value);
-      device = GDK_DEVICE (key);
+      info = value;
 
-      update_device_display (settings, gsettings, device);
+      update_device_display (settings, info);
+      update_tablet_area (settings, info);
     }
 }
 
@@ -1307,10 +2410,8 @@ lookup_device_settings (GdkDevice *device)
       group = "touchscreens";
       schema = "org.gnome.desktop.peripherals.touchscreen";
     }
-  else if (/* type == CLUTTER_TABLET_DEVICE || */
-           source == GDK_SOURCE_PEN ||
-           source == GDK_SOURCE_ERASER ||
-           source == GDK_SOURCE_CURSOR)
+  else if (device_is_tablet_tool (device) ||
+           source == GDK_SOURCE_TABLET_PAD)
     {
       group = "tablets";
       schema = "org.gnome.desktop.peripherals.tablet";
@@ -1322,6 +2423,9 @@ lookup_device_settings (GdkDevice *device)
 
   vendor = gdk_device_get_vendor_id (device);
   product = gdk_device_get_product_id (device);
+
+  if (!vendor || !product)
+    return NULL;
 
   path = g_strdup_printf ("/org/gnome/desktop/peripherals/%s/%s:%s/",
                           group, vendor, product);
@@ -1337,15 +2441,52 @@ mapped_device_changed_cb (GSettings         *gsettings,
                           const gchar       *key,
                           DeviceMappingInfo *info)
 {
+  GfInputSettings *settings;
+
+  settings = info->settings;
+
   if (strcmp (key, "output") == 0)
-    update_device_display (info->settings, gsettings, info->device);
+    {
+      update_device_display (settings, info);
+      update_tablet_area (settings, info);
+    }
+  else if (strcmp (key, "mapping") == 0)
+    {
+      update_tablet_mapping (settings, info);
+      update_device_display (settings, info);
+      update_tablet_area (settings, info);
+    }
+  else if (strcmp (key, "area") == 0 ||
+           strcmp (key, "keep-aspect") == 0)
+    {
+      update_tablet_area (settings, info);
+    }
+  else if (strcmp (key, "left-handed") == 0)
+    {
+      update_tablet_left_handed (settings, info);
+    }
 }
 
 static void
-free_device_mapping_info (gpointer  data,
-                          GClosure *closure)
+device_mapping_info_free (gpointer data)
 {
-  g_free (data);
+  DeviceMappingInfo *info;
+
+  info = data;
+
+  g_clear_signal_handler (&info->changed_id, info->gsettings);
+  g_clear_signal_handler (&info->tool_changed_id, info->device);
+
+  if (info->tool_settings)
+    {
+      g_clear_signal_handler (&info->tool_settings_changed_id,
+                              info->tool_settings);
+      g_clear_object (&info->tool_settings);
+    }
+
+  g_clear_pointer (&info->pad_buttons, g_ptr_array_unref);
+  g_object_unref (info->gsettings);
+  g_free (info);
 }
 
 static void
@@ -1362,16 +2503,32 @@ check_add_mappable_device (GfInputSettings *settings,
 
   info = g_new0 (DeviceMappingInfo, 1);
 
+  info->settings = settings;
   info->device = device;
   info->gsettings = gsettings;
-  info->settings = settings;
 
-  g_signal_connect_data (gsettings, "changed",
-                         G_CALLBACK (mapped_device_changed_cb),
-                         info, free_device_mapping_info, 0);
+  info->changed_id = g_signal_connect (gsettings, "changed",
+                                       G_CALLBACK (mapped_device_changed_cb),
+                                       info);
 
-  g_hash_table_insert (settings->mappable_devices, device, gsettings);
-  update_device_display (settings, gsettings, device);
+  g_hash_table_insert (settings->mappable_devices, device, info);
+
+  update_tablet_mapping (settings, info);
+  update_tablet_left_handed (settings, info);
+  update_tablet_area (settings, info);
+  update_device_display (settings, info);
+
+  if (device_is_stylus (device))
+    {
+      /* GDK tracks the tool in proximity for xf86-input-wacom devices */
+      info->tool_changed_id = g_signal_connect (device, "tool-changed",
+                                                G_CALLBACK (tool_changed_cb),
+                                                info);
+
+      update_device_tool (settings, info, get_tool_serial (settings, device));
+    }
+
+  add_pad_buttons (settings, info);
 }
 
 static void
@@ -1569,7 +2726,8 @@ gf_input_settings_init (GfInputSettings *settings)
   g_signal_connect (settings->keyboard, "changed",
                     G_CALLBACK (settings_changed_cb), settings);
 
-  settings->mappable_devices = g_hash_table_new_full (NULL, NULL, NULL, g_object_unref);
+  settings->mappable_devices = g_hash_table_new_full (NULL, NULL, NULL,
+                                                      device_mapping_info_free);
 
   gdk_window_add_filter (NULL, xkb_event_filter_cb, settings);
 }
