@@ -115,6 +115,7 @@ gf_gpu_xrandr_read_current (GfGpu   *gpu,
   GfMonitorManager *monitor_manager;
   GfMonitorManagerXrandr *monitor_manager_xrandr;
   Display *xdisplay;
+  gboolean probe;
   XRRScreenResources *resources;
   gint min_width;
   gint min_height;
@@ -133,6 +134,15 @@ gf_gpu_xrandr_read_current (GfGpu   *gpu,
   monitor_manager_xrandr = GF_MONITOR_MANAGER_XRANDR (monitor_manager);
   xdisplay = gf_monitor_manager_xrandr_get_xdisplay (monitor_manager_xrandr);
 
+  /*
+   * The X server sets an output's EDID property only when it probes the
+   * outputs, and its first probe runs before the RandR outputs exist, so
+   * the EDID can be missing until something probes again. A missing EDID
+   * makes the monitor "unknown", and the stored configuration for it is
+   * not found. Probe once, when reading the outputs for the first time.
+   */
+  probe = gpu_xrandr->resources == NULL;
+
   g_clear_pointer (&gpu_xrandr->resources, XRRFreeScreenResources);
 
   XRRGetScreenSizeRange (xdisplay, DefaultRootWindow (xdisplay),
@@ -145,7 +155,10 @@ gf_gpu_xrandr_read_current (GfGpu   *gpu,
   monitor_manager->screen_width = WidthOfScreen (screen);
   monitor_manager->screen_height = HeightOfScreen (screen);
 
-  resources = XRRGetScreenResourcesCurrent (xdisplay, DefaultRootWindow (xdisplay));
+  if (probe)
+    resources = XRRGetScreenResources (xdisplay, DefaultRootWindow (xdisplay));
+  else
+    resources = XRRGetScreenResourcesCurrent (xdisplay, DefaultRootWindow (xdisplay));
 
   if (!resources)
     {
