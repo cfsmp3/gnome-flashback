@@ -23,5 +23,7 @@
       <arg name="start" type="b" direction="out" />
     </signal>
 
+    <property name="InhibitDelayMaxUSec" type="t" access="read" />
+
   </interface>
 </node>

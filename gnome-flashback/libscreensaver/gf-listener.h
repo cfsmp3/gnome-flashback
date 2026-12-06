@@ -30,15 +30,19 @@ G_BEGIN_DECLS
 #define GF_TYPE_LISTENER gf_listener_get_type ()
 G_DECLARE_FINAL_TYPE (GfListener, gf_listener, GF, LISTENER, GObject)
 
-GfListener *gf_listener_new              (void);
+GfListener *gf_listener_new                     (void);
 
-gboolean    gf_listener_set_active       (GfListener *listener,
-                                          gboolean    active);
+gboolean    gf_listener_set_active              (GfListener *listener,
+                                                 gboolean    active);
 
-gboolean    gf_listener_get_active       (GfListener *listener);
+gboolean    gf_listener_get_active              (GfListener *listener);
 
-gboolean    gf_listener_set_session_idle (GfListener *listener,
-                                          gboolean    session_idle);
+gboolean    gf_listener_set_session_idle        (GfListener *listener,
+                                                 gboolean    session_idle);
+
+void        gf_listener_release_sleep_inhibitor (GfListener *listener);
+
+guint64     gf_listener_get_inhibit_delay_max   (GfListener *listener);
 
 G_END_DECLS
 

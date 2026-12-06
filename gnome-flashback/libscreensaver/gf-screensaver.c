@@ -32,6 +32,19 @@
 
 #define PAM_CONFIG_FILE "/etc/pam.d/gnome-flashback"
 
+/* how often to retry locking the screen while another client holds a
+ * keyboard or pointer grab, in milliseconds
+ */
+#define SLEEP_LOCK_RETRY_INTERVAL 100
+
+/* logind's default InhibitDelayMaxSec, in microseconds */
+#define DEFAULT_INHIBIT_DELAY_MAX (5 * G_USEC_PER_SEC)
+
+/* release the sleep inhibitor this long before logind gives up waiting
+ * for it, in microseconds
+ */
+#define INHIBIT_DELAY_MARGIN (G_USEC_PER_SEC / 2)
+
 struct _GfScreensaver
 {
   GObject     parent;
@@ -47,6 +60,10 @@ struct _GfScreensaver
   GfManager  *manager;
 
   guint       release_grab_id;
+
+  guint       sleep_lock_id;
+  gint64      sleep_lock_deadline;
+  gboolean    sleep_inhibited;
 };
 
 G_DEFINE_TYPE (GfScreensaver, gf_screensaver, G_TYPE_OBJECT)
@@ -196,14 +213,124 @@ listener_show_message_cb (GfListener    *listener,
   gf_manager_show_message (self->manager, summary, body, icon);
 }
 
+/* Returns FALSE if the screen could not be locked because another
+ * client holds a keyboard or pointer grab, TRUE otherwise.
+ */
+static gboolean
+try_lock_for_sleep (GfScreensaver *self)
+{
+  if (gf_manager_get_active (self->manager) ||
+      gf_prefs_get_lock_disabled (self->prefs) ||
+      !pam_config_exists ())
+    {
+      listener_lock_cb (self->listener, self);
+      return TRUE;
+    }
+
+  /* Activating the manager retries a failed grab for several seconds
+   * while blocking the main loop, so first check that the grab can be
+   * taken right now. Once taken, the grab is ours and activating the
+   * manager gets it at once.
+   */
+  if (!gf_grab_try_grab_root (self->grab))
+    return FALSE;
+
+  listener_lock_cb (self->listener, self);
+
+  if (!gf_manager_get_active (self->manager))
+    gf_grab_release (self->grab);
+
+  return TRUE;
+}
+
 static void
+release_sleep_inhibitor (GfScreensaver *self)
+{
+  if (!self->sleep_inhibited)
+    return;
+
+  gf_listener_release_sleep_inhibitor (self->listener);
+  self->sleep_inhibited = FALSE;
+}
+
+static gboolean
+sleep_lock_cb (gpointer user_data)
+{
+  GfScreensaver *self;
+
+  self = GF_SCREENSAVER (user_data);
+
+  if (!gf_prefs_get_lock_enabled (self->prefs))
+    {
+      self->sleep_lock_id = 0;
+      release_sleep_inhibitor (self);
+
+      return G_SOURCE_REMOVE;
+    }
+
+  if (try_lock_for_sleep (self))
+    {
+      g_message ("The keyboard and pointer grab was released, locked the "
+                 "screen%s", self->sleep_inhibited ? " before the suspend" : "");
+
+      self->sleep_lock_id = 0;
+      release_sleep_inhibitor (self);
+
+      return G_SOURCE_REMOVE;
+    }
+
+  if (self->sleep_inhibited &&
+      g_get_monotonic_time () >= self->sleep_lock_deadline)
+    {
+      g_warning ("Could not lock the screen before the suspend: another "
+                 "client keeps the keyboard or pointer grabbed. The screen "
+                 "will be locked as soon as the grab is released.");
+
+      release_sleep_inhibitor (self);
+    }
+
+  return G_SOURCE_CONTINUE;
+}
+
+static gboolean
 listener_prepare_for_sleep_cb (GfListener    *listener,
                                GfScreensaver *self)
 {
-  if (!gf_prefs_get_lock_enabled (self->prefs))
-    return;
+  gint64 delay_max;
 
-  listener_lock_cb (listener, self);
+  if (!gf_prefs_get_lock_enabled (self->prefs))
+    return FALSE;
+
+  if (try_lock_for_sleep (self))
+    return FALSE;
+
+  /* Another client (an open menu or launcher, for example) holds a
+   * keyboard or pointer grab. Keep the sleep inhibitor and retry until
+   * the grab is released or logind stops waiting for us.
+   */
+  delay_max = gf_listener_get_inhibit_delay_max (listener);
+  if (delay_max <= 0)
+    delay_max = DEFAULT_INHIBIT_DELAY_MAX;
+
+  g_message ("Another client grabs the keyboard or pointer, delaying the "
+             "suspend for up to %.1f seconds to lock the screen",
+             (double) delay_max / G_USEC_PER_SEC);
+
+  self->sleep_lock_deadline = g_get_monotonic_time () +
+                              MAX (delay_max - INHIBIT_DELAY_MARGIN, 0);
+  self->sleep_inhibited = TRUE;
+
+  if (self->sleep_lock_id == 0)
+    {
+      self->sleep_lock_id = g_timeout_add (SLEEP_LOCK_RETRY_INTERVAL,
+                                           sleep_lock_cb,
+                                           self);
+
+      g_source_set_name_by_id (self->sleep_lock_id,
+                               "[gnome-flashback] sleep_lock_cb");
+    }
+
+  return TRUE;
 }
 
 static gboolean
@@ -295,6 +422,12 @@ gf_screensaver_dispose (GObject *object)
     {
       g_source_remove (self->release_grab_id);
       self->release_grab_id = 0;
+    }
+
+  if (self->sleep_lock_id != 0)
+    {
+      g_source_remove (self->sleep_lock_id);
+      self->sleep_lock_id = 0;
     }
 
   g_clear_object (&self->grab);

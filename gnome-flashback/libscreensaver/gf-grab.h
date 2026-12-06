@@ -35,6 +35,8 @@ GfGrab   *gf_grab_new (void);
 
 gboolean  gf_grab_grab_root      (GfGrab    *self);
 
+gboolean  gf_grab_try_grab_root  (GfGrab    *self);
+
 gboolean  gf_grab_grab_offscreen (GfGrab    *self);
 
 void      gf_grab_move_to_window (GfGrab    *self,
