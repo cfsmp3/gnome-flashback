@@ -413,6 +413,15 @@ gf_window_key_press_event (GtkWidget   *widget,
 
   self = GF_WINDOW (widget);
 
+  /* Our keyboard grab keeps key presses away from the keybinding grabs,
+   * so switch the input source here, as GNOME Shell does on its lock
+   * screen. The key press doesn't reach the password entry.
+   */
+  if (self->lock_enabled &&
+      self->input_sources != NULL &&
+      gf_input_sources_handle_key_event (self->input_sources, event))
+    return TRUE;
+
   if (maybe_emit_activity (self))
     {
       if (event->keyval == GDK_KEY_Return ||

@@ -36,4 +36,8 @@ GList                *gf_input_source_manager_get_input_sources  (GfInputSourceM
 
 void                  gf_input_source_manager_activate_next_source (GfInputSourceManager *manager);
 
+gboolean              gf_input_source_manager_handle_key_event   (GfInputSourceManager *manager,
+                                                                  guint                 keycode,
+                                                                  guint                 state);
+
 #endif

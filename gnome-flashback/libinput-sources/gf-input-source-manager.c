@@ -1615,3 +1615,45 @@ gf_input_source_manager_activate_next_source (GfInputSourceManager *manager)
   gf_input_source_activate (next_source, TRUE);
   g_list_free (keys);
 }
+
+/**
+ * gf_input_source_manager_handle_key_event:
+ * @manager: a #GfInputSourceManager
+ * @keycode: the hardware keycode of a key press
+ * @state: the modifier state of the key press
+ *
+ * Switches the input source if the key press matches the
+ * switch-input-source or switch-input-source-backward keybinding. This
+ * is meant for key presses that do not reach the keybinding grabs, for
+ * example on the lock screen, where the popup can't be shown. The source
+ * that the popup selects first is activated instead.
+ *
+ * Returns: %TRUE if the key press matched one of the keybindings.
+ */
+gboolean
+gf_input_source_manager_handle_key_event (GfInputSourceManager *manager,
+                                          guint                 keycode,
+                                          guint                 state)
+{
+  guint action;
+  GfInputSource *source;
+
+  action = gf_keybindings_get_action (manager->keybindings, keycode, state);
+
+  if (action == 0 ||
+      (action != manager->switch_source_action &&
+       action != manager->switch_source_backward_action))
+    return FALSE;
+
+  if (g_list_length (manager->mru_sources) < 2)
+    return TRUE;
+
+  if (action == manager->switch_source_backward_action)
+    source = g_list_last (manager->mru_sources)->data;
+  else
+    source = g_list_nth_data (manager->mru_sources, 1);
+
+  gf_input_source_activate (source, TRUE);
+
+  return TRUE;
+}
