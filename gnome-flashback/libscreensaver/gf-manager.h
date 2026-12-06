@@ -25,6 +25,7 @@
 
 #include "backends/gf-monitor-manager.h"
 #include "libinput-sources/gf-input-sources.h"
+#include "libshell/flashback-shell.h"
 
 #include "gf-fade.h"
 #include "gf-grab.h"
@@ -70,6 +71,9 @@ void       gf_manager_show_message            (GfManager        *self,
                                                const char       *icon);
 
 void       gf_manager_request_unlock          (GfManager        *self);
+
+void       gf_manager_set_shell               (GfManager        *self,
+                                               FlashbackShell   *shell);
 
 G_END_DECLS
 

@@ -39,6 +39,8 @@ struct _GfManager
 
   GfInputSources   *input_sources;
 
+  FlashbackShell   *shell;
+
   GSList           *windows;
 
   gboolean          active;
@@ -436,6 +438,34 @@ window_map_event_cb (GtkWidget *widget,
   return FALSE;
 }
 
+static gboolean
+window_key_press_event_cb (GtkWidget   *widget,
+                           GdkEventKey *event,
+                           GfManager   *self)
+{
+  FlashbackActionMode action_mode;
+
+  if (self->shell == NULL)
+    return FALSE;
+
+  /* Our keyboard grab keeps key presses away from the keybinding grabs,
+   * so activate the accelerators that are allowed on the lock screen
+   * here, like GNOME Shell does.
+   */
+  if (self->dialog_up)
+    action_mode = FLASHBACK_ACTION_MODE_UNLOCK_SCREEN;
+  else
+    action_mode = FLASHBACK_ACTION_MODE_LOCK_SCREEN;
+
+  if (!flashback_shell_handle_key_event (self->shell, event, action_mode))
+    return FALSE;
+
+  /* Don't bring up the unlock dialog for these keys. Without the lock,
+   * let them end the screensaver like any other key.
+   */
+  return self->lock_active;
+}
+
 static GfWindow *
 create_window_for_monitor (GfManager  *self,
                            GdkMonitor *monitor)
@@ -488,6 +518,10 @@ create_window_for_monitor (GfManager  *self,
 
   g_signal_connect (window, "map-event",
                     G_CALLBACK (window_map_event_cb),
+                    self);
+
+  g_signal_connect (window, "key-press-event",
+                    G_CALLBACK (window_key_press_event_cb),
                     self);
 
   if (self->active)
@@ -760,6 +794,13 @@ gf_manager_set_input_sources (GfManager      *self,
 
   for (l = self->windows; l != NULL; l = l->next)
     gf_window_set_input_sources (GF_WINDOW (l->data), input_sources);
+}
+
+void
+gf_manager_set_shell (GfManager      *self,
+                      FlashbackShell *shell)
+{
+  self->shell = shell;
 }
 
 gboolean

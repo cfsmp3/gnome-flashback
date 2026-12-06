@@ -276,6 +276,8 @@ settings_changed (GSettings   *settings,
 
       gf_screensaver_set_input_sources (application->screensaver,
                                         application->input_sources);
+
+      gf_screensaver_set_shell (application->screensaver, application->shell);
     }
 
   if (application->shell)
